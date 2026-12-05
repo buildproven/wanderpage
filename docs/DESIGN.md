@@ -543,8 +543,22 @@ tool so every tool's name, description, zod schema and handler go into a registr
 `delete_story`), and with a name it validates the arguments against the registered schema and calls the registered handler, so the call
 path and refusals are the tool's own. Its schema never changes, so tools added in later releases reach chats opened before them.
 
+The server serves the Wanderpage skill over MCP (BUI-2336 pilot), so a skill change ships with the server deploy, as tool changes do.
+Spec: the MCP Skills extension, SEP-2640 (Final; <https://modelcontextprotocol.io/extensions/skills>, full text in
+`modelcontextprotocol/ext-skills` `specification/beta/skills.mdx`), extension id `io.modelcontextprotocol/skills`: the server declares
+`resources` and `extensions["io.modelcontextprotocol/skills"]`, answers `skills/list` and `skills/get` (entry: the `SKILL.md` URI, its
+frontmatter verbatim, and every file with a `sha256:` digest and size), and serves the files through `resources/read`. Claude names the
+skill `<server>:wanderpage` (Claude Code v2.1.331 or later, MCP revision 2026-07-28; at most 100 skills per server and 400 KB per skill).
+SDK: `@modelcontextprotocol/server` 2.4.0 (`@modelcontextprotocol/server/ext/skills`, `SkillsExtension`) and, for hosts and tests,
+`@modelcontextprotocol/client` 2.4.0 (`ext/skills`, `SkillsClient`, which checks each file's digest and frontmatter). `skill.ts` embeds
+`skills/wanderpage/SKILL.md` verbatim (app code reads no file outside the folders every build copies) and serves it as one skill,
+`skill://wanderpage/SKILL.md`, through a `SkillSource` whose entry the SDK's `skillEntry` builds; `createHostedServer` attaches the one
+extension instance to every per-request server. A client without the extension sees the same tools, `run_tool` catalog and
+`resources/list`; only `resources/templates/list` gains the `skill://` template. `tests/mcp/hosted-skill.test.ts` fails when the
+embedded text differs from `SKILL.md`, so the plugin marketplace copy and the served copy never drift.
+
 - **Realizes:** ARCH-WEB-STORY
-- **Code:** app/api/mcp/route.ts, app/api/mcp/_hosted/http.ts, app/api/mcp/_hosted/oauth.ts, app/api/mcp/_hosted/owner-sessions.ts, app/api/mcp/_hosted/runtime.ts, app/api/mcp/_hosted/server.ts, app/api/mcp/_hosted/tool-door.ts, lib/web/upload-link.ts, app/api/mcp/_hosted/upload-page.ts, app/upload/[token]/route.ts, app/api/mcp/_hosted/link-page.ts, lib/web/download-link.ts, lib/web/page-archive.ts, app/api/mcp/_hosted/download-page.ts, app/download/[token]/route.ts, app/oauth/authorize/route.ts, app/oauth/github/callback/route.ts, app/oauth/jwks/route.ts, app/oauth/register/route.ts, app/oauth/token/route.ts
+- **Code:** app/api/mcp/route.ts, app/api/mcp/_hosted/http.ts, app/api/mcp/_hosted/oauth.ts, app/api/mcp/_hosted/owner-sessions.ts, app/api/mcp/_hosted/runtime.ts, app/api/mcp/_hosted/server.ts, app/api/mcp/_hosted/skill.ts, app/api/mcp/_hosted/tool-door.ts, lib/web/upload-link.ts, app/api/mcp/_hosted/upload-page.ts, app/upload/[token]/route.ts, app/api/mcp/_hosted/link-page.ts, lib/web/download-link.ts, lib/web/page-archive.ts, app/api/mcp/_hosted/download-page.ts, app/download/[token]/route.ts, app/oauth/authorize/route.ts, app/oauth/github/callback/route.ts, app/oauth/jwks/route.ts, app/oauth/register/route.ts, app/oauth/token/route.ts
 
 ### DES-WEB-PREVIEW Preview acceptance policy
 
