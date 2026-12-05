@@ -8,6 +8,7 @@
 // it resets. BUI-2205 lets the owner's own Claude do the curation: `get_photos` pages through small WebP previews of the uploads, and
 // `save_curation` stores Claude's chosen photos, captions and text as the draft, with no AI call on the server. BUI-2206 ends the
 // server's OpenAI use: `start_generation` queues no run, it confirms the draft `save_curation` built and refuses a story without one.
+// BUI-2336 serves the Wanderpage skill (skills/wanderpage/SKILL.md) over the MCP Skills extension (`skill.ts`).
 import type { SignupMode } from "@buildproven/mcp-oauth";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
@@ -19,6 +20,7 @@ import { LocationPrivacyModes, PeopleModes, type Story } from "@/lib/web/types";
 import type { DownloadLinks } from "@/lib/web/download-link";
 import type { UploadLinks } from "@/lib/web/upload-link";
 import type { HostedOwnerSessions } from "@/app/api/mcp/_hosted/owner-sessions";
+import { wanderpageSkills } from "@/app/api/mcp/_hosted/skill";
 import { recordTools, registerToolDoor } from "@/app/api/mcp/_hosted/tool-door";
 import { uploadPickerHtml, uploadPickerMeta, uploadPickerMimeType, uploadPickerUri } from "@/app/api/mcp/_hosted/upload-page";
 
@@ -508,6 +510,9 @@ export function createHostedServer({
       })
   );
   registerToolDoor(server, registry);
+  // BUI-2336: the Wanderpage skill over the MCP Skills extension. It adds the skills methods and a `skill://` resource template; the
+  // tools, run_tool and resources/list stay as they were for a client without the extension.
+  wanderpageSkills.attach(server);
   return server;
 }
 
