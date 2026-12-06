@@ -88,8 +88,11 @@ export function createHostedMcpHandler(options: HostedMcpOptions) {
       // A body that arrives too slowly to read in budget is named by no method; `serve` then meets the same deadline.
       call = (await firstOf(rpcCallOf(request), deadline.signal)) ?? noCall;
       // The SDK sees the deadline as the request's abort signal, so it ends the exchange when the budget runs out.
-      const bounded = new Request(request, { signal: AbortSignal.any([request.signal, deadline.signal]) });
-      served = await firstOf(serve(bounded), deadline.signal);
+      // Built from its parts: the route's Request can come from another realm (Next.js), which `new Request(request)` turns into the
+      // string "[object Request]" and fails on (BUI-2338).
+      // The body read is held to the deadline too, so a body that stalls still ends in the budget error.
+      const bounded = await firstOf(boundedRequest(request, AbortSignal.any([request.signal, deadline.signal])), deadline.signal);
+      served = bounded ? await firstOf(serve(bounded), deadline.signal) : undefined;
     } catch (error) {
       finish(500, request.signal.aborted ? "client_closed" : "answered");
       throw error;
@@ -134,6 +137,13 @@ export function createHostedMcpHandler(options: HostedMcpOptions) {
     );
     return { response: await handler.fetch(request, { authInfo: auth.value }), outcome: "answered" };
   }
+}
+
+/** A copy of `request` that aborts with `signal`, made from its URL, method, headers and body, never from the object itself. */
+export async function boundedRequest(request: Request, signal: AbortSignal): Promise<Request> {
+  const method = request.method.toUpperCase(),
+    body = method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer();
+  return new Request(request.url, { method, headers: new Headers(request.headers), body, signal });
 }
 
 /** `work`'s value, or undefined once `signal` aborts first. A rejection of `work` before then rejects. */
