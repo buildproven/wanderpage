@@ -1,0 +1,55 @@
+name: Plugin evals
+
+# Manual only. Evals call the model and cost money, so this never runs on push, pull_request or a schedule.
+on:
+  workflow_dispatch:
+    inputs:
+      case:
+        description: "Run one case (a directory name under evals/). Leave empty for all cases."
+        required: false
+        default: ""
+      max_cost_usd:
+        description: "Stop the run when the estimated cost passes this many US dollars"
+        required: false
+        default: "10"
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Run plugin evals
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EVAL_CASE: ${{ inputs.case }}
+          MAX_COST: ${{ inputs.max_cost_usd }}
+        run: |
+          args=(--trust-plugin --json results.json --threshold 0.8 --no-publish --max-cost-usd "$MAX_COST")
+          if [ -n "$EVAL_CASE" ]; then args+=(--case "$EVAL_CASE"); fi
+          claude plugin eval . "${args[@]}"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-eval-results
+          path: |
+            results.json
+            evals/results/
+          if-no-files-found: ignore

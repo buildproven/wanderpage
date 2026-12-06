@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.2 — 2026-12-06
+
+- Maintainer tooling only, no change to what Wanderpage does for you: plugin evals (`claude plugin eval`) for the skill, a `REVIEW.md` for
+  Code Review, and `/ship` / PR Steward instructions for this repository. Claude clients can also load the Wanderpage skill straight from
+  the connector, so it appears as `wanderpage:wanderpage` without installing the plugin.
+
 ## 1.3.1 — 2026-11-23
 
 - **Download your trip page.** Ask Claude to download a finished draft or a published story. It gives you a one-time link (it works once and

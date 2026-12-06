@@ -226,6 +226,20 @@ Set these in `.env.local` (see `.env.example`) or your shell.
 - `WANDERPAGE_WORKSPACE` — advanced: write data, cache, and output somewhere other than the project folder.
 - `VERCEL_TOKEN` — optional, only for `--deploy` when the Vercel CLI is not already logged in.
 
+## Plugin evals
+
+`evals/` holds a [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals.md) suite for the skill: six cases that check it
+triggers, never identifies a person, keeps the chosen location precision, never publishes around privacy findings, and handles one-time
+links. Evals call the model, so they use your plan's usage or API budget. They never run on push or pull request.
+
+```bash
+claude plugin eval . --case location-precision --runs 1 --ablation none   # one case, one run: the cheap check
+claude plugin eval .                                                       # all cases, three runs each, with and without the plugin
+```
+
+Needs Claude Code v2.1.269 or later. In CI, the `Plugin evals` workflow runs from the Actions tab (manual trigger only) and needs an
+`ANTHROPIC_API_KEY` repository secret.
+
 ## Hosted browser creator (not part of v1)
 
 A server-backed creator (anonymous private drafts, direct private uploads, durable processing, short retention, operator takedown) is built and
