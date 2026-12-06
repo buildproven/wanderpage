@@ -90,8 +90,9 @@ export function createHostedMcpHandler(options: HostedMcpOptions) {
       // The SDK sees the deadline as the request's abort signal, so it ends the exchange when the budget runs out.
       // Built from its parts: the route's Request can come from another realm (Next.js), which `new Request(request)` turns into the
       // string "[object Request]" and fails on (BUI-2338).
-      const bounded = await boundedRequest(request, AbortSignal.any([request.signal, deadline.signal]));
-      served = await firstOf(serve(bounded), deadline.signal);
+      // The body read is held to the deadline too, so a body that stalls still ends in the budget error.
+      const bounded = await firstOf(boundedRequest(request, AbortSignal.any([request.signal, deadline.signal])), deadline.signal);
+      served = bounded ? await firstOf(serve(bounded), deadline.signal) : undefined;
     } catch (error) {
       finish(500, request.signal.aborted ? "client_closed" : "answered");
       throw error;

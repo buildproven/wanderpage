@@ -418,3 +418,28 @@ describe("BUI-2338: a Request from another realm", () => {
     expect(await response.text()).toContain("list_stories");
   });
 });
+
+describe("BUI-2338: a request body that stalls", () => {
+  it("ends at the request budget with the budget error and one log line", async () => {
+    const entries: McpRequestLog[] = [],
+      handle = createHostedMcpHandler({
+        env,
+        keys,
+        dependencies: memoryDependencies,
+        requestBudgetMs: 200,
+        log: entry => entries.push(entry),
+      }),
+      stalled = new ReadableStream<Uint8Array>({ start() {} }),
+      request = new Request(`${origin}/api/mcp`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: stalled,
+        duplex: "half",
+      } as RequestInit);
+
+    const { status } = await timed(handle, foreignRealm(request), 2_000);
+
+    expect(status).toBeGreaterThanOrEqual(500);
+    expect(entries.at(-1)).toMatchObject({ outcome: "budget_exceeded" });
+  });
+});
