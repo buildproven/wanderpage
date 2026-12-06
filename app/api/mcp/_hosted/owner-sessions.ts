@@ -3,8 +3,8 @@
 // session secret; the MCP owner has no cookie, so the secret is derived from a server key, the subject and the bound session id, and is
 // never stored or sent. The binding table holds only a keyed hash of the subject and the session id.
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
-import type { NeonQueryFunction } from "@neondatabase/serverless";
 import { currentDisclosureVersion } from "@/lib/consent";
+import type { NeonSql } from "@/lib/web/neon-repository";
 import { StoryServiceError, type StoryService } from "@/lib/web/story-service";
 import type { StoryRepository } from "@/lib/web/types";
 
@@ -117,7 +117,7 @@ export class MemoryOwnerBindingStore implements OwnerBindingStore {
 
 /** Bindings in the `mcp_owner_bindings` table (migration 0007), shared by every serverless instance. */
 export class PostgresOwnerBindingStore implements OwnerBindingStore {
-  constructor(private readonly sql: NeonQueryFunction<false, false>) {}
+  constructor(private readonly sql: NeonSql) {}
 
   async find(subjectKey: string) {
     const [row] = await this.sql`SELECT owner_session_id FROM mcp_owner_bindings WHERE subject_hash = ${subjectKey}`;

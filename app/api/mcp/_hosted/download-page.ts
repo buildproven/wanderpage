@@ -3,8 +3,7 @@
 // messaging link preview cannot use the link. Download posts the same URL: the archive is built first (so a missing image never spends
 // the link), the link is then used in one conditional update, and the answer is a ZIP of the story's `index.html` and derived images.
 import { get } from "@vercel/blob";
-import { neon } from "@neondatabase/serverless";
-import { NeonDownloadLinkStore } from "@/lib/web/neon-repository";
+import { boundedNeon, NeonDownloadLinkStore } from "@/lib/web/neon-repository";
 import { DownloadLinks, downloadLinkKey, type DownloadLinkClaims } from "@/lib/web/download-link";
 import { buildPageArchive, PageArchiveError, zipChunks, type DerivativeReader } from "@/lib/web/page-archive";
 import { getStoryService } from "@/lib/web/runtime";
@@ -87,7 +86,7 @@ export function downloadLinkDependencies(): DownloadLinkDependencies {
   if (!url || !pepper) throw new Error("DATABASE_URL and WANDERPAGE_SESSION_PEPPER are required for download links.");
   return {
     stories: getStoryService(),
-    links: new DownloadLinks({ store: new NeonDownloadLinkStore(neon(url)), key: downloadLinkKey(pepper) }),
+    links: new DownloadLinks({ store: new NeonDownloadLinkStore(boundedNeon(url)), key: downloadLinkKey(pepper) }),
     readDerivative: readBlobDerivative,
   };
 }

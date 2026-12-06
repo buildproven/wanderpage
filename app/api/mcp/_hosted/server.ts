@@ -210,8 +210,10 @@ export function createHostedServer({
   );
   // BUI-2220: record every tool so run_tool can list and reach it.
   const registry = recordTools(server);
-  // Serverless instances share no event bus and the tool list is fixed, so no change events are advertised.
-  server.server.registerCapabilities({ tools: { listChanged: false } });
+  // Serverless instances share no event bus and the tool and resource lists are fixed, so no change events are advertised. BUI-2338: an
+  // advertised `resources.listChanged` (the SDK's default once a resource is registered) let a `subscriptions/listen` stream stay open
+  // with keep-alives until the 300 s function timeout; with nothing advertised the SDK acknowledges an empty subscription and ends it.
+  server.server.registerCapabilities({ tools: { listChanged: false }, resources: { listChanged: false } });
   /** The caller's subject. Open mode serves every signed-in subject; owner mode serves only the owner. */
   const caller = () => {
     if (signup === "open") {
