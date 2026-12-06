@@ -65,10 +65,10 @@ export function createHostedMcpHandler(options: HostedMcpOptions) {
   return async (request: Request): Promise<Response> => {
     const started = performance.now(),
       deadline = new AbortController(),
-      timer = setTimeout(() => deadline.abort(), budgetMs),
-      // A body that arrives too slowly to read in budget is named by no method; `serve` then meets the same deadline.
-      call = (await firstOf(rpcCallOf(request), deadline.signal)) ?? noCall;
-    let logged = false;
+      timer = setTimeout(() => deadline.abort(), budgetMs);
+    // Read inside the guarded path below, so a body that fails to read (the client went away mid-body) is still logged.
+    let call = noCall,
+      logged = false;
     const finish = (status: number, outcome: McpRequestOutcome) => {
       if (logged) return;
       logged = true;
@@ -85,11 +85,13 @@ export function createHostedMcpHandler(options: HostedMcpOptions) {
     };
     let served: Served | undefined;
     try {
+      // A body that arrives too slowly to read in budget is named by no method; `serve` then meets the same deadline.
+      call = (await firstOf(rpcCallOf(request), deadline.signal)) ?? noCall;
       // The SDK sees the deadline as the request's abort signal, so it ends the exchange when the budget runs out.
       const bounded = new Request(request, { signal: AbortSignal.any([request.signal, deadline.signal]) });
       served = await firstOf(serve(bounded), deadline.signal);
     } catch (error) {
-      finish(500, "answered");
+      finish(500, request.signal.aborted ? "client_closed" : "answered");
       throw error;
     }
     if (!served) {
