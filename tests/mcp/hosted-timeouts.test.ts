@@ -383,3 +383,38 @@ describe("BUI-2338 R3: each hosted MCP request logs its method, status and durat
     expect(line).not.toContain(bearer);
   });
 });
+
+/**
+ * A Request from another realm, as Next.js hands the route in production: brand checks fail, so `new Request(foreign)` turns it
+ * into the string "[object Request]" and throws "Failed to parse URL" (BUI-2338 production 500).
+ */
+function foreignRealm(request: Request): Request {
+  return new Proxy(request, {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key, target);
+      return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+    },
+  });
+}
+
+describe("BUI-2338: a Request from another realm", () => {
+  it("answers 401 without a token, not a 500", async () => {
+    const entries: McpRequestLog[] = [],
+      handle = createHostedMcpHandler({ env, keys, dependencies: memoryDependencies, log: entry => entries.push(entry) });
+
+    const response = await handle(foreignRealm(rpcRequest(undefined, "tools/list")));
+
+    expect(response.status).toBe(401);
+    await response.text();
+    expect(entries.at(-1)).toMatchObject({ rpcMethod: "tools/list", status: 401 });
+  });
+
+  it("serves tools/list for a signed-in owner", async () => {
+    const handle = createHostedMcpHandler({ env, keys, dependencies: memoryDependencies, log: () => undefined });
+
+    const response = await handle(foreignRealm(rpcRequest(await mint(), "tools/list")));
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("list_stories");
+  });
+});
