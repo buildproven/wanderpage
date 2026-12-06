@@ -1,8 +1,7 @@
 // @design DES-WEB-MCP
 // Production wiring of the hosted MCP entry (BUI-2099): Neon owner sessions and bindings, the hosted StoryService, and the token check.
 import { createHmac } from "node:crypto";
-import { neon } from "@neondatabase/serverless";
-import { NeonDownloadLinkStore, NeonStoryRepository, NeonUploadLinkStore } from "@/lib/web/neon-repository";
+import { boundedNeon, NeonDownloadLinkStore, NeonStoryRepository, NeonUploadLinkStore } from "@/lib/web/neon-repository";
 import { getStoryService } from "@/lib/web/runtime";
 import { hashSecret } from "@/lib/web/story-service";
 import { downloadLinkKey, DownloadLinks } from "@/lib/web/download-link";
@@ -22,13 +21,14 @@ export function mcpSessionKey(pepper: string) {
 
 /**
  * The hosted dependencies for one request, or a 503 naming each missing setting. Built per request (cheap: `neon(url)` opens no
- * connection), so a changed setting or store is never hidden behind an earlier build.
+ * connection), so a changed setting or store is never hidden behind an earlier build. Every query has a deadline (`boundedNeon`, BUI-2338),
+ * so a stalled Neon fails the call by name instead of holding the function open.
  */
 export function hostedDependencies(env: Readonly<Record<string, string | undefined>> = process.env): HostedDependencies | Response {
   const [url, pepper] = required.map(name => env[name]?.trim() ?? "") as [string, string],
     missing = required.filter((_, index) => ![url, pepper][index]);
   if (missing.length) return configurationProblem(missing, []);
-  const sql = neon(url),
+  const sql = boundedNeon(url),
     stories = getStoryService();
   return {
     stories,

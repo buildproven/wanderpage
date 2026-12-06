@@ -5,13 +5,12 @@
 // BUI-2204: the in-chat photo picker (an MCP App) posts one `text/plain` JSON reservation per photo to the same URL. That reserves the
 // photo under the link's owner session without using the link, and answers the signed Vercel Blob PUT the picker sends the bytes with:
 // a function request body is capped at 4.5 MB and a photo can be 25 MB, so the bytes go straight to private Blob, as on the story page.
-import { neon } from "@neondatabase/serverless";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { uploadConsentText } from "@/lib/consent";
 import { apiError } from "@/lib/web/http";
-import { NeonStoryRepository, NeonUploadLinkStore } from "@/lib/web/neon-repository";
+import { boundedNeon, NeonStoryRepository, NeonUploadLinkStore } from "@/lib/web/neon-repository";
 import { getStoryService } from "@/lib/web/runtime";
 import { ownerCookieName, ownerCookieOptions } from "@/lib/web/session";
 import { StoryServiceError, type StoryService } from "@/lib/web/story-service";
@@ -91,7 +90,7 @@ export function uploadLinkDependencies(): UploadLinkDependencies {
   const stories = getStoryService();
   return {
     stories,
-    links: new UploadLinks({ store: new NeonUploadLinkStore(neon(url)), key: uploadLinkKey(pepper) }),
+    links: new UploadLinks({ store: new NeonUploadLinkStore(boundedNeon(url)), key: uploadLinkKey(pepper) }),
     photos: {
       reserve: (ownerSecret, photo) => new UploadService(NeonStoryRepository.fromEnvironment(), stories).reserve(ownerSecret, photo),
       sign: (upload, callbackUrl) => {

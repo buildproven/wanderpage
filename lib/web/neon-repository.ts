@@ -1,5 +1,5 @@
 // @design DES-WEB-STORE
-import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+import { neon } from "@neondatabase/serverless";
 import { curationRevision } from "@/lib/web/story-service";
 import { SessionKinds } from "@/lib/web/types";
 import type {
@@ -20,9 +20,52 @@ import type { UploadLinkStore } from "@/lib/web/upload-link";
 
 type Row = Record<string, unknown>;
 
+/** The tagged-template query the stores send; `neon(url)` is one, and so is `boundedNeon(url)`. */
+export type NeonSql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Row[]>;
+
+/**
+ * The longest one Neon query may take (BUI-2338). A hosted request answers within its budget (`MCP_REQUEST_BUDGET_MS`, 9 s), so a
+ * query that has not answered by now is a failure that names Neon, not a wait for the 300 s function timeout.
+ */
+export const NEON_QUERY_TIMEOUT_MS = 5_000;
+
+/** A Neon query that did not answer in time. The message names Neon and the limit, never the SQL or its values. */
+export class NeonQueryTimeoutError extends Error {
+  constructor(readonly timeoutMs: number) {
+    super(`Neon query did not answer within ${timeoutMs / 1000} s. Try again; if it keeps failing, the database is unavailable.`);
+    this.name = "NeonQueryTimeoutError";
+  }
+}
+
+/**
+ * Runs each query with its own deadline: `connect` builds the query function for one abort signal, the signal aborts at the deadline
+ * (so the HTTP fetch stops), and the query rejects with `NeonQueryTimeoutError` even when the fetch ignores the signal.
+ */
+export function withQueryDeadline(connect: (signal: AbortSignal) => NeonSql, timeoutMs = NEON_QUERY_TIMEOUT_MS): NeonSql {
+  return (strings, ...values) => {
+    const controller = new AbortController(),
+      // Built before the timer starts, so a query that throws as it is built leaves no timer behind to reject unhandled.
+      query = connect(controller.signal)(strings, ...values);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const error = new NeonQueryTimeoutError(timeoutMs);
+        controller.abort(error);
+        reject(error);
+      }, timeoutMs);
+    });
+    return Promise.race([query, deadline]).finally(() => clearTimeout(timer));
+  };
+}
+
+/** `neon(url)` with a deadline on every query. `neon()` opens no connection, so one per query costs nothing. */
+export function boundedNeon(url: string, timeoutMs = NEON_QUERY_TIMEOUT_MS): NeonSql {
+  return withQueryDeadline(signal => neon(url, { fetchOptions: { signal } }), timeoutMs);
+}
+
 /** Upload links in the `upload_links` table (migration 0008), shared by every serverless instance. */
 export class NeonUploadLinkStore implements UploadLinkStore {
-  constructor(private readonly sql: NeonQueryFunction<false, false>) {}
+  constructor(private readonly sql: NeonSql) {}
 
   async create(link: Omit<UploadLink, "usedAt">) {
     await this.sql`INSERT INTO upload_links (id, story_id, expires_at) VALUES (${link.id}, ${link.storyId}, ${link.expiresAt})`;
@@ -49,7 +92,7 @@ export class NeonUploadLinkStore implements UploadLinkStore {
 
 /** Download links in the `download_links` table (migration 0010): the same one-conditional-update use as `NeonUploadLinkStore`. */
 export class NeonDownloadLinkStore implements DownloadLinkStore {
-  constructor(private readonly sql: NeonQueryFunction<false, false>) {}
+  constructor(private readonly sql: NeonSql) {}
 
   async create(link: Omit<DownloadLink, "usedAt">) {
     await this.sql`INSERT INTO download_links (id, story_id, expires_at) VALUES (${link.id}, ${link.storyId}, ${link.expiresAt})`;
@@ -75,12 +118,12 @@ export class NeonDownloadLinkStore implements DownloadLinkStore {
 }
 
 export class NeonStoryRepository implements StoryRepository {
-  constructor(private readonly sql: NeonQueryFunction<false, false>) {}
+  constructor(private readonly sql: NeonSql) {}
 
   static fromEnvironment() {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL is required for web story storage.");
-    return new NeonStoryRepository(neon(url));
+    return new NeonStoryRepository(boundedNeon(url));
   }
 
   async createSession(session: OwnerSession) {
