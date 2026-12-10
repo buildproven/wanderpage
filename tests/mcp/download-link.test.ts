@@ -293,7 +293,7 @@ describe("download_page one-time link (BUI-2146)", () => {
 // @verifies DES-WEB-MCP, ARCH-WEB-STORY, REQ-WEB-01
 describe("the skill offers download_page (BUI-2146)", () => {
   it("BUI-2146 R6: the hosted workflow offers download_page after start_generation, when the draft is ready", async () => {
-    const skill = await readFile("skills/wanderpage/SKILL.md", "utf8"),
+    const skill = await readFile("skills/trip-page/SKILL.md", "utf8"),
       description = /^description: (.*)$/m.exec(skill)?.[1] ?? "",
       hosted = skill.slice(skill.indexOf("## Hosted stories")),
       generation = hosted.indexOf("`start_generation`"),

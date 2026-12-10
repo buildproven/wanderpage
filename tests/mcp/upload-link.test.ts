@@ -283,7 +283,7 @@ describe("upload_photos one-time link (BUI-2095)", () => {
 describe("the skill's hosted workflow (BUI-2095)", () => {
   it("BUI-2095 R11: says create_story, then upload_photos, then open the link, then start_generation", async () => {
     const { readFile } = await import("node:fs/promises"),
-      skill = await readFile("skills/wanderpage/SKILL.md", "utf8"),
+      skill = await readFile("skills/trip-page/SKILL.md", "utf8"),
       hosted = skill.slice(skill.indexOf("## Hosted stories")),
       steps = ["`create_story`", "`upload_photos`", "Open the link", "`start_generation`"].map(step => hosted.indexOf(step));
     expect(skill).toContain("## Hosted stories");

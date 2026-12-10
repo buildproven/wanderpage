@@ -37,8 +37,8 @@ function frontmatter(text: string) {
 describe("the Wanderpage skill", () => {
   // @verifies REQ-AGENT-1
   it("names its folder, keeps the description short, and gives the workflow and the privacy rules", async () => {
-    const { fields, body } = frontmatter(await readFile(join(repoRoot, "skills/wanderpage/SKILL.md"), "utf8"));
-    expect(fields.name).toBe("wanderpage");
+    const { fields, body } = frontmatter(await readFile(join(repoRoot, "skills/trip-page/SKILL.md"), "utf8"));
+    expect(fields.name).toBe("trip-page");
     expect(fields.description?.length).toBeGreaterThan(0);
     expect(fields.description!.length).toBeLessThanOrEqual(1024);
     const steps = ["inspect_photos", "create_draft", "preview_draft", "edit_draft", "publish_site"].map(tool =>
@@ -76,7 +76,7 @@ describe("pnpm mcpb", () => {
       expect(packed.tools.map(tool => tool.name).sort()).toEqual([...toolNames].sort());
       const skillZip = await readFile(join(repoRoot, "dist/mcpb/wanderpage-skill.zip"));
       expect(skillZip.subarray(0, 4).toString("latin1")).toBe("PK\u0003\u0004");
-      expect(skillZip.includes("wanderpage/SKILL.md")).toBe(true);
+      expect(skillZip.includes("trip-page/SKILL.md")).toBe(true);
     } finally {
       await rm(unpacked, { recursive: true, force: true });
     }

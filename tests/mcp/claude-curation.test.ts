@@ -623,7 +623,7 @@ describe("BUI-2205 R3: save_curation fails closed on people in a story that excl
 // @verifies REQ-AGENT-1
 describe("BUI-2205 R4: the skill has Claude curate the page itself", () => {
   it("BUI-2205 R4: the hosted skill calls get_photos, writes the text itself, then calls save_curation", async () => {
-    const skill = await readFile("skills/wanderpage/SKILL.md", "utf8"),
+    const skill = await readFile("skills/trip-page/SKILL.md", "utf8"),
       description = /^description: (.*)$/m.exec(skill)?.[1] ?? "",
       hosted = skill.slice(skill.indexOf("## Hosted stories")),
       upload = hosted.indexOf("`upload_photos`"),
