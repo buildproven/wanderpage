@@ -551,8 +551,8 @@ frontmatter verbatim, and every file with a `sha256:` digest and size), and serv
 skill `<server>:wanderpage` (Claude Code v2.1.331 or later, MCP revision 2026-07-28; at most 100 skills per server and 400 KB per skill).
 SDK: `@modelcontextprotocol/server` 2.4.0 (`@modelcontextprotocol/server/ext/skills`, `SkillsExtension`) and, for hosts and tests,
 `@modelcontextprotocol/client` 2.4.0 (`ext/skills`, `SkillsClient`, which checks each file's digest and frontmatter). `skill.ts` embeds
-`skills/wanderpage/SKILL.md` verbatim (app code reads no file outside the folders every build copies) and serves it as one skill,
-`skill://wanderpage/SKILL.md`, through a `SkillSource` whose entry the SDK's `skillEntry` builds; `createHostedServer` attaches the one
+`skills/trip-page/SKILL.md` verbatim (app code reads no file outside the folders every build copies) and serves it as one skill,
+`skill://trip-page/SKILL.md`, through a `SkillSource` whose entry the SDK's `skillEntry` builds; `createHostedServer` attaches the one
 extension instance to every per-request server. A client without the extension sees the same tools, `run_tool` catalog and
 `resources/list`; only `resources/templates/list` gains the `skill://` template. `tests/mcp/hosted-skill.test.ts` fails when the
 embedded text differs from `SKILL.md`, so the plugin marketplace copy and the served copy never drift.

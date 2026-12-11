@@ -45,7 +45,7 @@ Then use one of these:
   [`wanderpage-skill.zip`](https://github.com/buildproven/wanderpage/releases/latest/download/wanderpage-skill.zip) from the latest
   GitHub release (in a checkout, `pnpm mcpb` also writes `dist/mcpb/wanderpage-skill.zip`). Upload that skill ZIP at Customize > Skills
   so Claude knows the workflow (inspect a folder, create a draft, preview, edit, publish) and the privacy rules. In Claude Code, the
-  skill loads from `skills/wanderpage/` in this repository.
+  skill loads from `skills/trip-page/` in this repository.
 - **Claude Code.** Add the server with `claude mcp add`:
 
   ```bash
