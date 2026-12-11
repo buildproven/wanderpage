@@ -38,7 +38,7 @@ never publish exact GPS, and omit unsupported location claims. A red check is ne
 
 ## Rules for the watch
 
-- Never merge, approve, enable auto-merge, or close a pull request. A person merges after green CI and review.
+- Turn on auto-merge for every PR (Brett, 2026-12-11: "merges should be automatic"): `gh api -X PUT repos/buildproven/wanderpage/pulls/<n>/ccr/auto_merge -f merge_method=squash`. GitHub merges once CI and the required review pass. Never merge on a failed check, never approve, never close a pull request.
 - Never push to `main`, force-push, bypass hooks (`--no-verify`), or skip or delete a test to get green.
 - Fix failing checks, merge conflicts and Important review findings. Leave comments from human reviewers to the author.
 - Keep commits small, one concern each, and follow `CLAUDE.md`.
