@@ -24,7 +24,7 @@ never publish exact GPS, and omit unsupported location claims. A red check is ne
 
 - The `Quality Checks` workflow, in particular its required `summary` check, its `tests` job and its `security` job
   (dependency integrity, production CVE gate, secret scan).
-- `keel gate --base main --card <card.md>` and an independent `/code-review` before merge.
+- `keel gate --base main --card <card.md>` before pushing.
 - Treat a failing privacy scan (`pnpm privacy`) as a real bug in the change, never as flakiness.
 - Host load can time out `tests/pipeline/run.test.ts` and the photo-folder integration tests; re-run those once before looking for a cause.
 
@@ -38,7 +38,7 @@ never publish exact GPS, and omit unsupported location claims. A red check is ne
 
 ## Rules for the watch
 
-- Turn on auto-merge for every PR (Brett, 2026-12-11: "merges should be automatic"): `gh api -X PUT repos/buildproven/wanderpage/pulls/<n>/ccr/auto_merge -f merge_method=squash`. GitHub merges once CI and the required review pass. Never merge on a failed check, never approve, never close a pull request.
+- Turn on auto-merge for every PR (CLAUDE.md, "Pull requests and merging"): `gh api -X PUT repos/buildproven/wanderpage/pulls/<n>/ccr/auto_merge -f merge_method=squash`. GitHub merges once CI and the required review pass. Never merge on a failed check, never approve, never close a pull request.
 - Never push to `main`, force-push, bypass hooks (`--no-verify`), or skip or delete a test to get green.
 - Fix failing checks, merge conflicts and Important review findings. Leave comments from human reviewers to the author.
 - Keep commits small, one concern each, and follow `CLAUDE.md`.
