@@ -6,10 +6,9 @@ Local-first software that turns a folder of travel photos into a curated static
 trip page. Preserve originals, never identify people, never publish exact GPS,
 and omit unsupported location claims.
 
-Use pnpm. Run `pnpm check` before shipping. GitHub pull requests must pass the
-QA Architect workflow, `keel gate --base main --card <card.md>`, and an independent
-review (`/code-review` in Claude Code, `/review` in Codex) before reaching `main`;
-merge after green CI.
+Use pnpm. Run `pnpm check` and `keel gate --base main --card <card.md>` before
+pushing. Pull requests merge themselves once the QA Architect workflow is green
+(see "Pull requests and merging").
 
 ## Commands
 
@@ -49,10 +48,8 @@ branch).
 1. From an up-to-date, clean local `main`: `pnpm release:patch` (or
    `:minor`/`:major`). This bumps the version on a `chore/release-vX.Y.Z`
    branch and opens a PR — it does not touch `main` directly.
-2. Get that PR reviewed and merged (`keel gate`, an independent review, then a
-   squash merge after green CI, which is fine — the tag is created from `main`'s HEAD after
-   merge, not carried over from the branch, so it doesn't matter which
-   merge strategy was used).
+2. Let that PR auto-merge once CI is green (a squash merge is fine: the tag is
+   created from `main`'s HEAD after merge, not carried over from the branch).
 3. `git checkout main && git pull`, then `pnpm release:tag`. This creates
    and pushes the version tag from the merged `main` commit, which triggers
    `release.yml` to publish to npm (no local token or OTP needed).
@@ -62,3 +59,20 @@ branch).
 - `app/globals.css` (a hand-layered stylesheet) fails stylelint's `no-duplicate-selectors` and `no-descending-specificity`, and the
   pre-commit hook lints any CSS file you touch. Put new styles inline or in a new, lint-clean file; do not reorder the legacy file without
   screenshot checks of every Studio state.
+
+## Pull requests and merging (the same in every buildproven repo)
+
+The owner's rule (2026-12-11): merges are automatic and every repo works the
+same way. This section is word for word the same in every repo; change it
+everywhere or nowhere.
+
+- Branch from the default branch; never push to it directly.
+- Run this repo's own checks before pushing (Commands above).
+- Open the PR as soon as the branch is pushed and turn on auto-merge:
+  `gh api -X PUT repos/buildproven/<repo>/pulls/<n>/ccr/auto_merge -f merge_method=squash`.
+  GitHub squash-merges it once the required checks pass.
+- If auto-merge is refused and every check is green, merge it:
+  `gh api -X PUT repos/buildproven/<repo>/pulls/<n>/merge -f merge_method=squash`.
+- Never merge past a failed check, never approve, never skip or delete a test
+  to get green. A `hold` label keeps a PR open on purpose.
+- Code review (`/code-review`) is welcome but is not a merge gate.
