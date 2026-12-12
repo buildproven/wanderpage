@@ -239,16 +239,16 @@ describe("MCP edit, preview, and publish tools", () => {
   });
 
   // @verifies REQ-MCP-7
-  it("publishes the draft, builds the site, scans it, and returns the out/ path and the scan result", async () => {
+  it("publishes the draft, builds the site, scans it, and returns the out/site path and the scan result", async () => {
     const root = await fork(),
       deploy = vi.fn(async () => undefined);
     const buildSite = vi.fn(async (site: string) => {
       const published = await stored(site);
-      await mkdir(join(site, "out"), { recursive: true });
-      await writeFile(join(site, "out/index.html"), `<h1>${published.published ? published.title : "Nothing yet"}</h1>`);
+      await mkdir(join(site, "out/site"), { recursive: true });
+      await writeFile(join(site, "out/site/index.html"), `<h1>${published.published ? published.title : "Nothing yet"}</h1>`);
       await sharp({ create: { width: 32, height: 32, channels: 3, background: "#4d7f9a" } })
         .webp()
-        .toFile(join(site, "out/hero.webp"));
+        .toFile(join(site, "out/site/hero.webp"));
     });
     const { isError, data, text } = await call(await connect(root, { buildSite, deploy }), "publish_site", { slug });
     expect(isError, text).toBe(false);
@@ -256,14 +256,14 @@ describe("MCP edit, preview, and publish tools", () => {
       slug,
       published: true,
       path: `/trips/${slug}`,
-      outputPath: join(root, "out"),
+      outputPath: join(root, "out/site"),
       privacy: { passed: true, scannedFiles: 2, findings: [] },
     });
     expect(data.manifestDigest).toMatch(/^[a-f0-9]{64}$/);
     expect(buildSite).toHaveBeenCalledTimes(1);
-    expect(deploy).toHaveBeenCalledWith(join(root, "out"));
+    expect(deploy).toHaveBeenCalledWith(join(root, "out/site"));
     expect((await stored(root)).published).toBe(true);
-    expect(await readFile(join(root, "out/index.html"), "utf8")).toContain("Publish Fixture");
+    expect(await readFile(join(root, "out/site/index.html"), "utf8")).toContain("Publish Fixture");
     expect((await readdir(join(root, "public/trip/generated", slug))).length).toBeGreaterThan(0);
   });
 
@@ -273,12 +273,12 @@ describe("MCP edit, preview, and publish tools", () => {
       deploy = vi.fn(async () => undefined);
     const buildSite = vi.fn(async (site: string) => {
       const published = (await stored(site)).published;
-      await mkdir(join(site, "out"), { recursive: true });
-      await writeFile(join(site, "out/index.html"), published ? "<p>/Users/alice/Pictures/IMG_1.jpg</p>" : "<p>No trips</p>");
+      await mkdir(join(site, "out/site"), { recursive: true });
+      await writeFile(join(site, "out/site/index.html"), published ? "<p>/Users/alice/Pictures/IMG_1.jpg</p>" : "<p>No trips</p>");
       await sharp({ create: { width: 32, height: 32, channels: 3, background: "#4d7f9a" } })
         .withExif({ IFD0: { Model: "Leaky Camera" } })
         .jpeg()
-        .toFile(join(site, "out/leak.jpg"));
+        .toFile(join(site, "out/site/leak.jpg"));
     });
     const outcome = await call(await connect(root, { buildSite, deploy }), "publish_site", { slug });
     expect(outcome.isError).toBe(true);
@@ -288,7 +288,7 @@ describe("MCP edit, preview, and publish tools", () => {
     expect(deploy).not.toHaveBeenCalled();
     expect((await stored(root)).published).toBe(false);
     expect(buildSite).toHaveBeenCalledTimes(2);
-    expect(await readFile(join(root, "out/index.html"), "utf8")).toBe("<p>No trips</p>");
+    expect(await readFile(join(root, "out/site/index.html"), "utf8")).toBe("<p>No trips</p>");
     expect(await readdir(join(root, "public/trip/generated"))).not.toContain(slug);
   });
 
@@ -312,8 +312,8 @@ describe("MCP edit, preview, and publish tools", () => {
         throw new Error("Vercel exited with code 1");
       });
     const buildSite = async (site: string) => {
-      await mkdir(join(site, "out"), { recursive: true });
-      await writeFile(join(site, "out/index.html"), "<p>Clean</p>");
+      await mkdir(join(site, "out/site"), { recursive: true });
+      await writeFile(join(site, "out/site/index.html"), "<p>Clean</p>");
     };
     const outcome = await call(await connect(root, { buildSite, deploy }), "publish_site", { slug });
     expect(outcome.isError).toBe(true);
@@ -345,8 +345,8 @@ describe("MCP edit, preview, and publish tools", () => {
   it("refuses to edit a draft after publish_site publishes it", async () => {
     const root = await fork();
     const buildSite = async (site: string) => {
-      await mkdir(join(site, "out"), { recursive: true });
-      await writeFile(join(site, "out/index.html"), "<p>Clean</p>");
+      await mkdir(join(site, "out/site"), { recursive: true });
+      await writeFile(join(site, "out/site/index.html"), "<p>Clean</p>");
     };
     const client = await connect(root, { buildSite });
     expect((await call(client, "publish_site", { slug })).isError).toBe(false);
