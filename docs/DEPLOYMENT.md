@@ -69,6 +69,7 @@ WANDERPAGE_OWNER_GENERATION_ENABLED
 WANDERPAGE_DAILY_GENERATION_LIMIT
 CRON_SECRET
 WANDERPAGE_OPERATOR_SECRET
+USAGE_TOKEN
 ```
 
 Production also accepts `DATABASE_URL`, but set `DATABASE_URL_UNPOOLED` when
@@ -85,6 +86,14 @@ upload and generate stories, including through an upload link. Set
 `WANDERPAGE_OWNER_GENERATION_ENABLED=false` to stop the owner too; leave it
 unset (or `true`) to keep it on. Any other value fails the request. The daily
 generation limit counts the owner's runs.
+
+`USAGE_TOKEN` is the owner's bearer token for `GET /api/usage`, which
+returns the hosted MCP tool-call counts of the last 30 days (UTC day, tool
+name, ok and error counts; no user data) from the `mcp_tool_usage` table
+(migration 0011, applied by `pnpm migrate` on production builds). Use a long
+random value, separate per environment. Unset, `/api/usage` answers 401 to
+every request; tool calls are counted either way. Read the counts with
+`curl -H "Authorization: Bearer $USAGE_TOKEN" https://<host>/api/usage`.
 
 ## Safe activation sequence
 

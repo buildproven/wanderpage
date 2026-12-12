@@ -557,8 +557,19 @@ extension instance to every per-request server. A client without the extension s
 `resources/list`; only `resources/templates/list` gains the `skill://` template. `tests/mcp/hosted-skill.test.ts` fails when the
 embedded text differs from `SKILL.md`, so the plugin marketplace copy and the served copy never drift.
 
+Tool-call counts (BUI-2377, `app/api/mcp/_hosted/usage.ts`) show whether people use the tools. Given a `ToolUsage`, `recordTools` wraps
+each registered handler: when it returns, the call counts as `error` for an `isError` result and `ok` otherwise; when it throws, as
+`error`. One upsert adds 1 to the `mcp_tool_usage` row (migration 0011: UTC `day`, registered `tool` name, `outcome` CHECK ok/error,
+`count`; PRIMARY KEY (day, tool, outcome)), so it holds no subject, story, argument or result. A call through `run_tool` counts both
+`run_tool` and the tool it ran; a call whose arguments the SDK refuses before the handler runs is not counted. The count is awaited, so a
+serverless function does not stop before the write, on its own Neon deadline (`USAGE_QUERY_TIMEOUT_MS`, 1 s). A failed count is dropped:
+the tool call returns its own result, and the first failure of a process logs one `mcp_tool_usage_failed` line. `GET /api/usage`
+(`app/api/usage/route.ts`) answers the bearer of `USAGE_TOKEN` (compared in constant time) with `{ from, to, days: { <day>: { <tool>:
+{ ok, error } } } }` for today (UTC) and the 29 days before it, `no-store`; no or another token, or no `USAGE_TOKEN` set, is a 401, and a
+missing `DATABASE_URL` after the token check is a 503 naming it.
+
 - **Realizes:** ARCH-WEB-STORY
-- **Code:** app/api/mcp/route.ts, app/api/mcp/_hosted/http.ts, app/api/mcp/_hosted/oauth.ts, app/api/mcp/_hosted/owner-sessions.ts, app/api/mcp/_hosted/runtime.ts, app/api/mcp/_hosted/server.ts, app/api/mcp/_hosted/skill.ts, app/api/mcp/_hosted/tool-door.ts, lib/web/upload-link.ts, app/api/mcp/_hosted/upload-page.ts, app/upload/[token]/route.ts, app/api/mcp/_hosted/link-page.ts, lib/web/download-link.ts, lib/web/page-archive.ts, app/api/mcp/_hosted/download-page.ts, app/download/[token]/route.ts, app/oauth/authorize/route.ts, app/oauth/github/callback/route.ts, app/oauth/jwks/route.ts, app/oauth/register/route.ts, app/oauth/token/route.ts
+- **Code:** app/api/mcp/route.ts, app/api/mcp/_hosted/http.ts, app/api/mcp/_hosted/oauth.ts, app/api/mcp/_hosted/owner-sessions.ts, app/api/mcp/_hosted/runtime.ts, app/api/mcp/_hosted/server.ts, app/api/mcp/_hosted/skill.ts, app/api/mcp/_hosted/tool-door.ts, app/api/mcp/_hosted/usage.ts, app/api/usage/route.ts, lib/web/upload-link.ts, app/api/mcp/_hosted/upload-page.ts, app/upload/[token]/route.ts, app/api/mcp/_hosted/link-page.ts, lib/web/download-link.ts, lib/web/page-archive.ts, app/api/mcp/_hosted/download-page.ts, app/download/[token]/route.ts, app/oauth/authorize/route.ts, app/oauth/github/callback/route.ts, app/oauth/jwks/route.ts, app/oauth/register/route.ts, app/oauth/token/route.ts
 
 ### DES-WEB-PREVIEW Preview acceptance policy
 
