@@ -576,10 +576,11 @@ creates its story through `/api/stories`, and uploads on the `/stories/<id>` pag
 
 `release-git.ts` asserts a clean, up-to-date `main`. `release-open-pr.ts` bumps the version in `package.json`, `manifest.json` and
 `.claude-plugin/plugin.json` on a `chore/release-vX.Y.Z` branch and opens a pull request; it checks each manifest's top-level version first. `release-tag.ts` tags the merged `main` commit and pushes the tag, which triggers the trusted-publishing workflow.
-`release-preflight.ts` checks prerequisites. No script holds an npm token.
+`release-changelog.ts` holds the CHANGELOG check the release runs before it bumps: the first `## ` entry must start with a version that is not
+older than the next version, the same rule as the CHANGELOG test. `release-preflight.ts` checks prerequisites. No script holds an npm token.
 
 - **Realizes:** ARCH-RELEASE
-- **Code:** scripts/release-git.ts, scripts/release-open-pr.ts, scripts/release-preflight.ts, scripts/release-tag.ts
+- **Code:** scripts/release-changelog.ts, scripts/release-git.ts, scripts/release-open-pr.ts, scripts/release-preflight.ts, scripts/release-tag.ts
 
 ### DES-QA-TRACE Traceability checker
 
