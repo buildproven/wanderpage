@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Tending pull requests in wanderpage
 
-Wanderpage turns travel photos into a private trip page. The privacy rules in `CLAUDE.md` outrank any fix: never identify a person,
+Wanderpage turns travel photos into a private trip page. The privacy rules in `.claude/CLAUDE.md` outrank any fix: never identify a person,
 never publish exact GPS, and omit unsupported location claims. A red check is never a reason to loosen one of them.
 
 ## Setup and commands
@@ -38,7 +38,7 @@ never publish exact GPS, and omit unsupported location claims. A red check is ne
 
 ## Rules for the watch
 
-- Turn on auto-merge for every PR (CLAUDE.md, "Pull requests and merging"): `gh api -X PUT repos/buildproven/wanderpage/pulls/<n>/ccr/auto_merge -f merge_method=squash`. GitHub merges once CI and the required review pass. Never merge on a failed check, never approve, never close a pull request.
+- Turn on auto-merge for every PR (`.claude/CLAUDE.md`, "Pull requests and merging"): `gh api -X PUT repos/buildproven/wanderpage/pulls/<n>/ccr/auto_merge -f merge_method=squash`. GitHub merges once CI and the required review pass. Never merge on a failed check, never approve, never close a pull request.
 - Never push to `main`, force-push, bypass hooks (`--no-verify`), or skip or delete a test to get green.
 - Fix failing checks, merge conflicts and Important review findings. Leave comments from human reviewers to the author.
-- Keep commits small, one concern each, and follow `CLAUDE.md`.
+- Keep commits small, one concern each, and follow `.claude/CLAUDE.md`.

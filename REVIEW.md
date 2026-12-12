@@ -20,7 +20,7 @@ Mark Important any change that could:
   metadata stripped. Flag raw photos or EXIF reaching logs, analytics, error text, the database or `data/trips/`, and retention or
   cleanup code (`lib/web/story-retention.ts`, `source-cleanup.ts`, `object-cleanup.ts`) that keeps data longer or deletes the wrong object.
 - **Cross a story boundary.** A query, blob key or tool that is not scoped to the caller's owner binding and story id.
-- Break a rule in `CLAUDE.md`, or add a web story creator (`/create` is retired).
+- Break a rule in `.claude/CLAUDE.md`, or add a web story creator (`/create` is retired).
 
 Everything else (logic bugs that don't touch the above, missing tests for new behavior) is Important only if it breaks user-visible
 behavior. Style, naming and refactors are Nit at most.
