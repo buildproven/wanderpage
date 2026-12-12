@@ -29,8 +29,8 @@ Mac has `inspect_photos`: follow the workflow below. Photos stay on the Mac; eve
    photo was selected, and use those reasons when the user asks why a photo is in the story.
 5. **Edit it.** Call `edit_draft` with the slug and only the changes the user asked for: `removePhotoIds`, `heroPhotoId`, `title`,
    or `captions`. Preview again after a change. An edit that fails returns an error and leaves the draft unchanged; report the error.
-6. **Publish it** only when the user asks. Call `publish_site` with the slug. It builds the static site in `out/` and runs the privacy
-   scan. Report the `out/` path: that folder is the shareable site, and the user can host it anywhere.
+6. **Publish it** only when the user asks. Call `publish_site` with the slug. It builds the static site and runs the privacy scan on
+   `out/site/`. Report the `out/site/` path: that folder is the shareable site, and the user can host it anywhere.
 
 Use `list_drafts` to find an earlier draft and its published state.
 

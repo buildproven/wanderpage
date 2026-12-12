@@ -338,8 +338,9 @@ any refusal throws before the write. `previewDraft` reads the draft through `rea
 `buildContactSheet` in a temporary directory, and returns the JPEG sheets as MCP image content. It checks every photo but builds at most
 `maxPreviewSheets` (8) sheets, about 12,800 image tokens, so a preview stays under claude.ai's 20 images per message and Claude Code's
 25,000-token MCP output limit; when photos are left out it adds `omittedPhotos` (their count; they end `photoIds`). `publishSite` revalidates the draft
-(`validateDraft`, writes nothing), sets it published, builds `out/` (`runStaticExport` by default), and calls `deployAfterPrivacyScan`
-with an optional hosting step (none by default: `out/` is the shareable site). Any later failure, a scan finding included, restores the
+(`validateDraft`, writes nothing), sets it published, builds `out/` and its shareable copy `out/site/` (`runStaticExport` by default), and calls
+`deployAfterPrivacyScan` on `out/site/` (the folder `scripts/deploy.ts` deploys; Studio and the demo stay out of it) with an optional
+hosting step (none by default: `out/site/` is the shareable site), and returns that path. Any later failure, a scan finding included, restores the
 original manifest, re-syncs the published assets, and rebuilds `out/` before the error is returned. `publish_site` passes the call's
 `_meta.progressToken` and `ctx.mcpReq.notify` to `publishSite`, which sends `notifications/progress` (progress 0, 1, and 2,
 total 3, messages from `publishStages`) before the export, the privacy scan, and the deploy step; the deploy notification is sent from inside the

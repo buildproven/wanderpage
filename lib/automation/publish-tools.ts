@@ -7,6 +7,7 @@ import { buildContactSheet } from "../ai/contact-sheet";
 import { deployAfterPrivacyScan, PrivacyScanError } from "../publishing/privacy";
 import type { TripManifest } from "../schemas/trip";
 import { runStaticExport } from "../static-export-run";
+import { shareableSiteFolder } from "../static-output";
 import { syncPublishedAssets } from "../trips/assets";
 import { normalizeDraft } from "../trips/draft";
 import { setTripPublished, writeTrip } from "../trips/publish";
@@ -112,9 +113,9 @@ export async function previewDraft(root: string, slug: string) {
 }
 
 export type PublishOptions = {
-  /** Builds the static site into `<root>/out`; defaults to the project's static export. */
+  /** Builds the static site into `<root>/out` and its shareable copy into `<root>/out/site`; defaults to the project's static export. */
   buildSite?: (root: string) => Promise<void>;
-  /** Hosting step, run only after the privacy scan passes. None by default: `out/` is the shareable site. */
+  /** Hosting step for `out/site`, run only after the privacy scan passes. None by default: `out/site/` is the shareable site. */
   deploy?: (outputPath: string) => Promise<void>;
 };
 
@@ -131,12 +132,13 @@ export type PublishProgress = {
 /** Stages `publishSite` reports, in order; each notification is sent before its stage starts. */
 export const publishStages = [
   "Building the static site export into out/",
-  "Running the privacy scan on out/",
+  "Running the privacy scan on out/site/",
   "Privacy scan passed; deploying",
 ] as const;
 
 /**
- * Publishes a draft, rebuilds the static site, and scans it through the privacy-gated deploy path. On any failure the draft goes back
+ * Publishes a draft, rebuilds the static site, and scans the shareable site `out/site` (no Studio or demo page, the folder
+ * scripts/deploy.ts deploys) through the privacy-gated deploy path. On any failure the draft goes back
  * to its previous state and the site is rebuilt without it, so a site that fails the scan is never deployed. When the caller gives a
  * progress token, a progress notification announces each stage (export, privacy scan, deploy); a notification that cannot be sent fails
  * the publish like any other step.
@@ -156,7 +158,7 @@ export function publishSite(
   };
   return exclusive(async () => {
     const original = await readDraft(root, slug),
-      outputPath = join(root, "out");
+      outputPath = join(root, "out", shareableSiteFolder);
     // Same revalidation as `wanderpage publish`; it writes nothing, so a refusal here needs no rollback.
     const { manifestDigest, assetTreeDigest } = await validateDraft(root, slug);
     try {

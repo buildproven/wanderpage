@@ -423,8 +423,8 @@ built with `buildContactSheet` from the published WebP files (never the original
 
 ### REQ-MCP-7 Publish a site through MCP
 
-When `publish_site` is called with a slug, the system shall publish the draft, build the static site, run the privacy scan, and return the
-`out/` path and the scan result; when the scan finds anything, it shall return the findings as a tool error and deploy nothing.
+When `publish_site` is called with a slug, the system shall publish the draft, build the static site, run the privacy scan on the shareable
+site `out/site/` (no Studio or demo page), and return the `out/site/` path and the scan result; when the scan finds anything, it shall return the findings as a tool error and deploy nothing.
 
 - **Needs:** SN-09, SN-03, SN-04
 
