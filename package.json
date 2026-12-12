@@ -58,7 +58,7 @@
     "studio": "tsx scripts/studio.ts",
     "wanderpage": "tsx scripts/wanderpage.ts",
     "mcp": "tsx mcp/server.ts",
-    "mcpb": "rm -rf dist/mcpb && mkdir -p dist/mcpb/extension && cp manifest.json dist/mcpb/extension/ && mcpb validate manifest.json && mcpb pack dist/mcpb/extension dist/mcpb/wanderpage.mcpb && cd skills && zip -qrX ../dist/mcpb/wanderpage-skill.zip wanderpage",
+    "mcpb": "rm -rf dist/mcpb && mkdir -p dist/mcpb/extension && cp manifest.json dist/mcpb/extension/ && mcpb validate manifest.json && mcpb pack dist/mcpb/extension dist/mcpb/wanderpage.mcpb && cd skills && zip -qrX ../dist/mcpb/wanderpage-skill.zip trip-page",
     "private": "tsx scripts/private.ts",
     "build": "next build --webpack",
     "static:export": "tsx scripts/static-export.ts",

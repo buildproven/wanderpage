@@ -1,14 +1,14 @@
 // @design DES-WEB-MCP
-// The Wanderpage skill over MCP (BUI-2336): the hosted server serves skills/wanderpage/SKILL.md through the MCP Skills extension
-// (SEP-2640, `io.modelcontextprotocol/skills`), so Claude loads it as `<server>:wanderpage` and a skill change ships with the server
+// The Wanderpage skill over MCP (BUI-2336): the hosted server serves skills/trip-page/SKILL.md through the MCP Skills extension
+// (SEP-2640, `io.modelcontextprotocol/skills`), so Claude loads it as `<server>:trip-page` and a skill change ships with the server
 // deploy. App code reads no file outside the folders every build copies, so the text is embedded here; tests/mcp/hosted-skill.test.ts
-// fails when it differs from skills/wanderpage/SKILL.md. To change the skill, edit SKILL.md and copy it here line for line.
+// fails when it differs from skills/trip-page/SKILL.md. To change the skill, edit SKILL.md and copy it here line for line.
 import { skillEntry, SkillsExtension, type Skill, type SkillSource } from "@modelcontextprotocol/server/ext/skills";
 
-/** skills/wanderpage/SKILL.md, verbatim. */
+/** skills/trip-page/SKILL.md, verbatim. */
 export const wanderpageSkillMarkdown = [
   "---",
-  "name: wanderpage",
+  "name: trip-page",
   "description: Make a private, curated trip page from travel photos with the Wanderpage MCP tools. With the hosted connector (Claude on the web, desktop, or phone) use create_story, upload_photos (a one-time link that gets photos in from chat), get_story, get_photos and save_curation (you review the photos and write the page text yourself), set_title, download_page (a one-time link to a ZIP of the page), and publish. With the local server on a Mac use inspect_photos, create_draft, get_draft, list_drafts, preview_draft, edit_draft, and publish_site. Use when the user wants to make, review, edit, or publish a trip page or photo story. Keeps the privacy rules - never identifies a person, keeps the chosen location precision, and never publishes when the privacy scan reports findings.",
   "---",
   "",
@@ -95,7 +95,7 @@ export const wanderpageSkillMarkdown = [
   "",
 ].join("\n");
 
-const skillName = "wanderpage";
+const skillName = "trip-page";
 let entry: Promise<Skill> | undefined;
 /** The skill entry (URI, frontmatter, file digest and size), built by the SDK on first use and kept for the instance. */
 const servedEntry = () => (entry ??= skillEntry(skillName, { "SKILL.md": wanderpageSkillMarkdown }));

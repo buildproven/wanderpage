@@ -14,7 +14,7 @@ import { wanderpageSkillMarkdown } from "@/app/api/mcp/_hosted/skill";
 
 const owner = "owner-login",
   /** The fixture copy: the repo's own SKILL.md, which the plugin marketplace also ships. */
-  skillFile = readFileSync(path.join(process.cwd(), "skills/wanderpage/SKILL.md"), "utf8");
+  skillFile = readFileSync(path.join(process.cwd(), "skills/trip-page/SKILL.md"), "utf8");
 
 function hostedServer() {
   const repository = new MemoryStoryRepository(),
@@ -56,7 +56,7 @@ async function connectedOverHttp() {
 
 // @verifies DES-WEB-MCP, ARCH-WEB-STORY, REQ-AGENT-1
 describe("BUI-2336 R1: a client with the Skills extension", () => {
-  it("lists one skill named wanderpage whose SKILL.md is the repo's SKILL.md", async () => {
+  it("lists one skill named trip-page whose SKILL.md is the repo's SKILL.md", async () => {
     const client = await connected(),
       skills = new SkillsClient(client);
     expect(skills.supported).toBe(true);
@@ -64,20 +64,20 @@ describe("BUI-2336 R1: a client with the Skills extension", () => {
     expect(listing.invalid).toEqual([]);
     expect(listing.skills).toHaveLength(1);
     const [entry] = listing.skills;
-    expect(entry?.uri).toBe("skill://wanderpage/SKILL.md");
-    expect(entry?.frontmatter.name).toBe("wanderpage");
+    expect(entry?.uri).toBe("skill://trip-page/SKILL.md");
+    expect(entry?.frontmatter.name).toBe("trip-page");
     expect(entry?.frontmatter.description).toBe(skillFile.match(/^description: (.+)$/m)?.[1]);
     const file = await skills.read(entry!);
     expect(file.verified).toBe(true);
     expect(file.text).toBe(skillFile);
-    expect((await skills.get("skill://wanderpage/SKILL.md")).skill).toEqual(entry);
+    expect((await skills.get("skill://trip-page/SKILL.md")).skill).toEqual(entry);
   });
 
   it("serves the same skill over the 2026-07-28 HTTP handler, with the cache fields that revision requires", async () => {
     const client = await connectedOverHttp(),
       skills = new SkillsClient(client),
       listing = await skills.list();
-    expect(listing.skills.map(skill => skill.frontmatter.name)).toEqual(["wanderpage"]);
+    expect(listing.skills.map(skill => skill.frontmatter.name)).toEqual(["trip-page"]);
     expect(listing.ttlMs).toBeTypeOf("number");
     expect(listing.cacheScope).toBe("private");
     expect((await skills.read(listing.skills[0]!)).text).toBe(skillFile);
@@ -86,13 +86,13 @@ describe("BUI-2336 R1: a client with the Skills extension", () => {
   it("refuses a skill URI it does not serve", async () => {
     const skills = new SkillsClient(await connected());
     await expect(skills.get("skill://other/SKILL.md")).rejects.toThrow(/No skill is served/);
-    await expect(skills.get("skill://wanderpage/references/GUIDE.md")).rejects.toThrow(/No skill is served/);
+    await expect(skills.get("skill://trip-page/references/GUIDE.md")).rejects.toThrow(/No skill is served/);
   });
 });
 
 // @verifies DES-WEB-MCP, REQ-AGENT-1
-describe("BUI-2336 R2: the served skill never drifts from skills/wanderpage/SKILL.md", () => {
-  it("embeds exactly the text of skills/wanderpage/SKILL.md", () => {
+describe("BUI-2336 R2: the served skill never drifts from skills/trip-page/SKILL.md", () => {
+  it("embeds exactly the text of skills/trip-page/SKILL.md", () => {
     expect(wanderpageSkillMarkdown).toBe(skillFile);
   });
 });

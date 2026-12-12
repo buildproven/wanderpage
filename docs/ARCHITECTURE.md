@@ -117,7 +117,7 @@ Delivery: `manifest.json` describes a Claude Desktop extension that carries no s
 Node with the project's own `tsx` on `<project>/mcp/server.ts` (`--tsconfig` so `@/` imports resolve from any working directory) and sets
 `WANDERPAGE_WORKSPACE` to the project folder the user picks at install. The server needs the whole project (sharp, the static export),
 so it stays in the project that `npx @buildproven/wanderpage` installs; the npm package ships `mcp/` for that reason. `pnpm mcpb`
-validates the manifest, packs it with `@anthropic-ai/mcpb` into `dist/mcpb/wanderpage.mcpb`, and zips `skills/wanderpage/` (the
+validates the manifest, packs it with `@anthropic-ai/mcpb` into `dist/mcpb/wanderpage.mcpb`, and zips `skills/trip-page/` (the
 workflow and privacy rules for Claude) into `dist/mcpb/wanderpage-skill.zip`.
 
 Plugin: the repository root is also the Wanderpage Claude plugin. `.claude-plugin/plugin.json` describes it and `.mcp.json` points it at

@@ -39,7 +39,7 @@ Report at most three Nits per review.
 ## Always check
 
 - A new or changed tool, route or page text has a test, and new test files are added rather than existing tests edited.
-- `skills/wanderpage/SKILL.md` and its embedded copy in `app/api/mcp/_hosted/skill.ts` stay identical.
+- `skills/trip-page/SKILL.md` and its embedded copy in `app/api/mcp/_hosted/skill.ts` stay identical.
 - A page added under `app/` that must appear in the static export has a counterpart in `assets/`.
 - `WANDERPAGE_SITE_URL` stays a bare origin.
 - Behavior claims in a finding cite a `file:line`, not an inference from a name.

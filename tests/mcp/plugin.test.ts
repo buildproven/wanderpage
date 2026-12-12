@@ -102,7 +102,7 @@ describe("the Claude plugin package", () => {
 
   // @verifies REQ-AGENT-1
   it("BUI-2101 R5 (REQ-AGENT-1): the skill names upload_photos for getting photos in from chat", async () => {
-    const skill = await readFile(join(repoRoot, "skills/wanderpage/SKILL.md"), "utf8");
+    const skill = await readFile(join(repoRoot, "skills/trip-page/SKILL.md"), "utf8");
     const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(skill)?.[1] ?? "";
     const description = /^description:\s*(.*)$/m.exec(frontmatter)?.[1] ?? "";
     expect(description).toContain("upload_photos");
@@ -113,7 +113,7 @@ describe("the Claude plugin package", () => {
 
   // @verifies REQ-AGENT-1
   it("BUI-2206 (REQ-AGENT-1): the skill's hosted confirm step follows save_curation and returns to step 4 when there is no saved curation", async () => {
-    const skill = await readFile(join(repoRoot, "skills/wanderpage/SKILL.md"), "utf8");
+    const skill = await readFile(join(repoRoot, "skills/trip-page/SKILL.md"), "utf8");
     const hosted = skill.split(/^## /m).find(text => text.startsWith("Hosted stories")) ?? "";
     const step = /^\d+\. \*\*Confirm the draft\.\*\*([\s\S]*?)(?=^\d+\. \*\*|^\S)/m.exec(hosted)?.[1] ?? "";
     const plain = step.replace(/\s+/g, " ");

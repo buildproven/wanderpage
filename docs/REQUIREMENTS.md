@@ -440,7 +440,7 @@ tell the agent to call it first and never to ask the owner to start a new chat.
 
 ### REQ-AGENT-1 Give Claude the trip workflow as a skill
 
-The repository shall contain `skills/wanderpage/SKILL.md` whose `name` matches its folder and whose `description` is at most 1,024
+The repository shall contain `skills/trip-page/SKILL.md` whose `name` matches its folder and whose `description` is at most 1,024
 characters. Its body shall give the workflow (inspect a folder, create a draft, preview it, edit it, publish it) and the privacy rules:
 never identify a person, keep the chosen location precision, and never publish when the scan reports findings.
 
