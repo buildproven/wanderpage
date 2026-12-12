@@ -138,6 +138,8 @@ match a forbidden pattern (a `/Users/` or `\Users\` path, `.trip-output`, `.trip
 configured secret. `privacy-check.ts` runs it against `out/` and exits non-zero with every finding. `deployAfterPrivacyScan` is the single deploy
 gate: it runs the scan (with `configuredSecrets()` from the environment unless the caller passes secrets) and calls the deployer once only
 when there is no finding; otherwise it returns the findings and deploys nothing. Callers raise `PrivacyScanError`, which lists every finding.
+When the folder to deploy does not exist (the export writes no `out/site/` while no story is published), it throws `MissingSiteError` before
+the scan, naming the folder and the next step (publish a story, rebuild, deploy again), and deploys nothing.
 
 - **Realizes:** ARCH-PUBLISH
 - **Code:** lib/publishing/privacy.ts, scripts/privacy-check.ts
@@ -182,7 +184,8 @@ package manager has to be on PATH.
 `out/` is the whole export and Studio loads from it, so it also holds `studio.html`, `demo.html` and the demo-trip images. Before the swap,
 `writeShareableSite` copies the staged export into `out/site/` and leaves out `studio`, `demo`, their `.html` and `.txt` files, and `trip/demo`.
 `out/site/` is the folder to host: it holds the user's story and no Studio or demo page. Studio and the README name it. The swap replaces `out/`
-and `out/site/` together.
+and `out/site/` together. `replaceStaticOutput` writes `out/site/` only when a manifest under `data/trips` is published: with none, the home
+page is the product page, which links to `/demo` and loads `/trip/demo` images that the site leaves out, so the swap leaves no `out/site/`.
 
 - **Realizes:** ARCH-PUBLISH
 - **Code:** lib/static-output.ts, lib/static-export-run.ts, scripts/static-export.ts

@@ -123,7 +123,8 @@ report path, or a configured secret.
 
 ## Share your page
 
-`out/site/` is a complete static website, and its home page is your story (or a list of your stories). Put the folder on any static host — for example
+`out/site/` is a complete static website, and its home page is your story (or a list of your stories). The export writes it only
+while at least one story is published. Put the folder on any static host — for example
 drag it onto [Netlify Drop](https://app.netlify.com/drop), or upload it to GitHub Pages, Cloudflare Pages, or S3 — or preview it locally:
 
 ```bash
