@@ -105,10 +105,30 @@ jobs:
           PR_RUN_WAIT_SECONDS="${PR_RUN_WAIT_SECONDS:-5}"
           PR_COVERED=false
           PR_TESTS_COVERED=false
-          # Prints how many pull_request runs of this workflow, not cancelled, exist for HEAD_SHA.
+          # Prints how many pull_request runs of this workflow, not cancelled, exist for HEAD_SHA
+          # (0 when none). actions/runs returns 30 runs a page and lists the runs of every
+          # workflow, so it reads page after page until it finds a run of this workflow, gets
+          # an empty page, or has read total_count runs (BUI-2408).
           pr_runs() {
-            gh api --method GET "repos/$REPOSITORY/actions/runs" -f event=pull_request -f head_sha="$HEAD_SHA" |
-              jq --arg path "$WORKFLOW_PATH" '[.workflow_runs[] | select(.path == $path and .conclusion != "cancelled")] | length'
+            local page=1 seen=0 reply parsed found count total
+            local request=(--method GET "repos/$REPOSITORY/actions/runs" -f event=pull_request -f head_sha="$HEAD_SHA")
+            while :; do
+              if [ "$page" -eq 1 ]; then
+                reply="$(gh api "${request[@]}")" || return 1
+              else
+                reply="$(gh api "${request[@]}" -f page="$page")" || return 1
+              fi
+              parsed="$(printf '%s' "$reply" | jq -r --arg path "$WORKFLOW_PATH" '
+                if (.workflow_runs | type) != "array" or (.total_count | type) != "number" then error("not a workflow run list") else . end |
+                "\([.workflow_runs[] | select(.path == $path and .conclusion != "cancelled")] | length) \(.workflow_runs | length) \(.total_count)"')" || return 1
+              read -r found count total <<< "$parsed"
+              seen=$((seen + count))
+              if [ "$found" -gt 0 ] || [ "$count" -eq 0 ] || [ "$seen" -ge "$total" ]; then
+                echo "$found"
+                return 0
+              fi
+              page=$((page + 1))
+            done
           }
           case "$EVENT_NAME:$REF_TYPE:$REF_NAME" in
             push:branch:main | push:branch:master | push:branch:develop) ;;
