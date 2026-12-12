@@ -1,6 +1,8 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import rawManifest from "@/data/trip.demo.json";
+import { TripManifestSchema } from "@/lib/schemas/trip";
 import { replaceStaticOutput } from "@/lib/static-output";
 import { createTempWorkspace, removeTempWorkspace } from "../helpers/workspace";
 
@@ -61,6 +63,9 @@ async function exportedProject() {
     await mkdir(join(output, path, ".."), { recursive: true });
     await writeFile(join(output, path), content);
   }
+  // The shareable site is written only when a story is published (BUI-2415).
+  await mkdir(join(root, "data/trips"), { recursive: true });
+  await writeFile(join(root, "data/trips/oregon.json"), JSON.stringify({ ...TripManifestSchema.parse(rawManifest), published: true }));
   await replaceStaticOutput(root, output);
   return root;
 }
