@@ -308,6 +308,15 @@ The system shall ship a permanent `/demo` page that requires no setup.
 
 - **Needs:** SN-06
 
+### REQ-UI-08 Show how to use Wanderpage in Claude
+
+The landing page shall have one "Use it in Claude" section that gives the plugin steps in this order: connect the Wanderpage plugin in
+claude.ai with its server URL (`https://wanderpage.buildproven.ai/api/mcp`), ask Claude to make a trip page from the photos, open the
+upload link, publish the draft, and download the ZIP. The section shall say who can sign in (invite-only unless open signup is on), and the
+landing page shall not link to the retired browser creator (`/create`).
+
+- **Needs:** SN-06, SN-09
+
 ### REQ-CLI-01 Start with one command
 
 `npx @buildproven/wanderpage` shall set up a project folder (or reuse an existing one, refreshing its shipped files when the package version has changed without touching the user's trips or `.env.local`), install it, and open Studio, needing nothing
@@ -576,6 +585,22 @@ require explicit consent before a spending run.
 
 The package shall declare no `latest` dependency range, shall ship only an allowlist of files, and shall pass a high-severity production
 dependency audit.
+
+- **Needs:** SN-11
+
+### REQ-DEPS-4 Lock advised dependencies at or above their patched floors
+
+For each package with a Dependabot advisory that no Dependabot update could reach (fast-uri 4.x, qs 6.x, js-yaml 4.x, vite 8.x, node-forge
+1.x, postcss-selector-parser 7.x, and minimatch 11.x), every version of it that `pnpm-lock.yaml` locks on the advised major line shall be at
+or above the first patched release of that line.
+
+- **Needs:** SN-11
+
+### REQ-DEPS-5 Keep dependency overrides from admitting vulnerable versions
+
+Every override in `pnpm-workspace.yaml` that targets an advised package (by bare name or by a `name@range` selector) shall exclude every
+version below that package's patched floor, including the vulnerable versions the earlier overrides admitted (fast-uri 4.2.1, qs 6.16.0,
+and minimatch 10.2.5).
 
 - **Needs:** SN-11
 
