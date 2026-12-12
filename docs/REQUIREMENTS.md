@@ -233,6 +233,8 @@ When a story is published, the export shall write a shareable site folder that c
 no demo-trip images.
 When no story is published, the export shall write no shareable site folder, because its home page is then the product page that links to
 the demo.
+When a deploy starts and that folder does not exist, the deploy shall call no deployer and shall say that no story is published and how to
+publish one.
 When the trip is deployed or previewed as a static site, the deploy command and the static preview shall use that folder, not the whole
 export.
 

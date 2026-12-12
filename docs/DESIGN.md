@@ -138,6 +138,8 @@ match a forbidden pattern (a `/Users/` or `\Users\` path, `.trip-output`, `.trip
 configured secret. `privacy-check.ts` runs it against `out/` and exits non-zero with every finding. `deployAfterPrivacyScan` is the single deploy
 gate: it runs the scan (with `configuredSecrets()` from the environment unless the caller passes secrets) and calls the deployer once only
 when there is no finding; otherwise it returns the findings and deploys nothing. Callers raise `PrivacyScanError`, which lists every finding.
+When the folder to deploy does not exist (the export writes no `out/site/` while no story is published), it throws `MissingSiteError` before
+the scan, naming the folder and the next step (publish a story, rebuild, deploy again), and deploys nothing.
 
 - **Realizes:** ARCH-PUBLISH
 - **Code:** lib/publishing/privacy.ts, scripts/privacy-check.ts

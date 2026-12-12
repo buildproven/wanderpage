@@ -1,5 +1,5 @@
 // @design DES-PUB-PRIVACY
-import { readdir, readFile } from "node:fs/promises";
+import { access, readdir, readFile } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 import sharp from "sharp";
 
@@ -39,6 +39,20 @@ export class PrivacyScanError extends Error {
   }
 }
 
+/**
+ * Thrown when the folder to deploy does not exist. The export writes the shareable site `out/site` only while a story is published
+ * (REQ-PUB-08), so the message names that cause and the next step.
+ */
+export class MissingSiteError extends Error {
+  constructor(readonly outputPath: string) {
+    super(
+      `Nothing was deployed: ${outputPath} does not exist. The shareable site out/site is written only while a story is published. ` +
+        "Publish a story, then rebuild the static site and deploy again."
+    );
+    this.name = "MissingSiteError";
+  }
+}
+
 export function configuredSecrets(env: NodeJS.ProcessEnv = process.env) {
   return [env.OPENAI_API_KEY, env.VERCEL_TOKEN].filter((value): value is string => Boolean(value));
 }
@@ -52,8 +66,17 @@ export async function deployAfterPrivacyScan(options: {
   deploy: () => Promise<void>;
   secrets?: string[];
 }): Promise<PublishResult> {
+  if (await missing(options.outputPath)) throw new MissingSiteError(options.outputPath);
   const { files, errors } = await validateStaticExport(options.outputPath, options.secrets ?? configuredSecrets());
   if (errors.length) return { deployed: false, files: files.length, findings: errors };
   await options.deploy();
   return { deployed: true, files: files.length, findings: [] };
+}
+
+/** True only when the path does not exist; any other access failure is left for the scan to raise. */
+async function missing(path: string) {
+  return access(path).then(
+    () => false,
+    (error: NodeJS.ErrnoException) => error.code === "ENOENT"
+  );
 }
