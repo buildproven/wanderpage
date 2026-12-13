@@ -451,6 +451,14 @@ tell the agent to call it first and never to ask the owner to start a new chat.
 
 - **Needs:** SN-09
 
+### REQ-MCP-10 Report publish progress during the rollback rebuild
+
+When `publish_site` is called with a progress token and the publish fails, the system shall send an MCP progress notification, carrying
+that token and a progress value above every earlier one, before it rebuilds `out/` without the draft; it shall send none when the call
+carries no progress token, and a notification that cannot be sent shall not stop the draft restore or the rebuild.
+
+- **Needs:** SN-09
+
 ### REQ-AGENT-1 Give Claude the trip workflow as a skill
 
 The repository shall contain `skills/trip-page/SKILL.md` whose `name` matches its folder and whose `description` is at most 1,024

@@ -107,7 +107,7 @@ describe("REQ-MCP-8 publish_site progress", () => {
     ).callTool({ name: "publish_site", arguments: { slug } }, { onprogress: progress => void seen.push(progress) });
     expect(response.isError).toBe(true);
     expect(deploy).not.toHaveBeenCalled();
-    expect(seen.map(item => item.progress)).toEqual([0, 1]);
+    expect(seen.map(item => item.progress)).toEqual([0, 1, 3]);
   }, 120_000);
 
   // @verifies REQ-MCP-8

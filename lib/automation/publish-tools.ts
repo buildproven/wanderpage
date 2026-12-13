@@ -137,11 +137,19 @@ export const publishStages = [
 ] as const;
 
 /**
+ * The extra step a failed publish reports before its rollback rebuild. It follows every `publishStages` entry, so its progress value
+ * (`publishStages.length`) is above any earlier one; the total grows by one to include it.
+ */
+export const rollbackStage = "Publish failed; restoring the draft and rebuilding out/ without it";
+
+/**
  * Publishes a draft, rebuilds the static site, and scans the shareable site `out/site` (no Studio or demo page, the folder
  * scripts/deploy.ts deploys) through the privacy-gated deploy path. On any failure the draft goes back
  * to its previous state and the site is rebuilt without it, so a site that fails the scan is never deployed. When the caller gives a
  * progress token, a progress notification announces each stage (export, privacy scan, deploy); a notification that cannot be sent fails
- * the publish like any other step.
+ * the publish like any other step. A failed publish announces its rollback rebuild the same way, so a client that resets its timeout on
+ * progress does not time out during the second export; that notification is best effort, so a client that went away cannot stop the
+ * rollback.
  */
 export function publishSite(
   root: string,
@@ -149,12 +157,20 @@ export function publishSite(
   { buildSite = runStaticExport, deploy = async () => undefined }: PublishOptions = {},
   progress?: PublishProgress
 ) {
-  const stage = async (index: number) => {
+  const send = async (index: number, total: number, text: string) => {
     if (progress?.progressToken === undefined) return;
     await progress.notify({
       method: "notifications/progress",
-      params: { progressToken: progress.progressToken, progress: index, total: publishStages.length, message: publishStages[index]! },
+      params: { progressToken: progress.progressToken, progress: index, total, message: text },
     });
+  };
+  const stage = (index: number) => send(index, publishStages.length, publishStages[index]!);
+  const announceRollback = async () => {
+    try {
+      await send(publishStages.length, publishStages.length + 1, rollbackStage);
+    } catch (error) {
+      console.warn(`Could not report rollback progress for ${slug}: ${message(error)}`);
+    }
   };
   return exclusive(async () => {
     const original = await readDraft(root, slug),
@@ -185,16 +201,24 @@ export function publishSite(
         assetTreeDigest,
       };
     } catch (error) {
-      await restore(root, slug, original, buildSite, error);
+      await restore(root, slug, original, buildSite, error, announceRollback);
       throw error;
     }
   });
 }
 
-async function restore(root: string, slug: string, original: TripManifest, buildSite: (root: string) => Promise<void>, cause: unknown) {
+async function restore(
+  root: string,
+  slug: string,
+  original: TripManifest,
+  buildSite: (root: string) => Promise<void>,
+  cause: unknown,
+  announceRollback: () => Promise<void>
+) {
   try {
     await writeTrip(root, slug, original);
     await syncPublishedAssets(root);
+    await announceRollback();
     await buildSite(root);
   } catch (rollback) {
     throw new Error(`${message(cause)}\nAdditionally, restoring the draft and rebuilding out/ failed: ${message(rollback)}`, {

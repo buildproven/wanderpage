@@ -348,7 +348,10 @@ original manifest, re-syncs the published assets, and rebuilds `out/` before the
 `_meta.progressToken` and `ctx.mcpReq.notify` to `publishSite`, which sends `notifications/progress` (progress 0, 1, and 2,
 total 3, messages from `publishStages`) before the export, the privacy scan, and the deploy step; the deploy notification is sent from inside the
 scan-gated deploy callback, so a failed scan sends none. Without a token it sends nothing. A notification that cannot be sent fails the
-publish and triggers the same rollback.
+publish and triggers the same rollback. When a publish fails, `restore` sends one more
+notification (progress 3, total 4, message `rollbackStage`) after the draft is restored and before the rollback rebuild of `out/`, so a
+client that resets its timeout on progress does not time out during the second export; that notification is best effort (a failure to send
+it is logged, never raised), so it cannot stop the rollback.
 
 - **Realizes:** ARCH-MCP
 - **Code:** lib/automation/publish-tools.ts
