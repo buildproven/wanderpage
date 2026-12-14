@@ -65,9 +65,10 @@ try {
   if (nextVersion !== expectedVersion)
     throw new Error(`npm bumped to ${nextVersion}, but CHANGELOG.md was checked for ${expectedVersion}.`);
   for (const { path, file } of versioned) writeVersion(path, file, nextVersion);
-  branch = `chore/release-v${nextVersion}`;
+  const releaseBranch = `chore/release-v${nextVersion}`;
 
-  git("checkout", "-b", branch);
+  git("checkout", "-b", releaseBranch);
+  branch = releaseBranch;
   git("add", "package.json", ...versionedFiles);
   git("commit", "-m", `chore: release v${nextVersion}`);
   git("push", "-u", "origin", branch);
@@ -92,6 +93,15 @@ try {
     console.error(`Left on branch "${branch}" — recover with:`);
     console.error(`  git checkout main && git branch -D ${branch}`);
     console.error(`(and delete the remote branch too if it was already pushed: git push origin --delete ${branch})`);
+  } else {
+    // The tree was clean on main when the script started (assertOnCleanUpToDateMain), so every tracked change now comes from the bump.
+    try {
+      git("checkout", "--", ".");
+      console.error("Restored the version files on main. Nothing was committed or pushed.");
+    } catch (restoreError) {
+      console.error(`Could not restore the version files: ${restoreError instanceof Error ? restoreError.message : String(restoreError)}`);
+      console.error("Recover with: git checkout -- .");
+    }
   }
   process.exit(1);
 }
