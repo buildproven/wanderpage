@@ -243,6 +243,18 @@ Wanderpage plugin in claude.ai, say "make a trip page from my photos", open the 
 - **Realizes:** ARCH-SITE
 - **Code:** components/Landing.tsx, app/page.tsx, app/layout.tsx
 
+### DES-SITE-META Link previews, site icons and copyright
+
+`lib/site-meta.ts` holds the hosted origin, the 1200 × 630 JPEG product card (`public/og-image.jpg`) and the icon set. The root layout links
+`favicon.ico` (16/32/48), `favicon.svg`, `apple-touch-icon.png` (180) and `site.webmanifest` (with `icon-512.png`) and sets `theme-color`,
+for every page including the export. Each hosted product page (`/`, `/privacy`, `/demo`) sets a canonical URL and Open Graph plus X tags with
+the product card through `hostedPageMetadata`; a hosted published story (`/s/<slug>`) uses `hostedStoryMetadata`, whose only image is the
+story's cover photo that the page already shows. `SiteFooter` prints "© 2026 BuildProven. All rights reserved." under every hosted page; the
+export swaps in `assets/static-site-footer.tsx`, which renders nothing, because the shareable site is the owner's own content.
+
+- **Realizes:** ARCH-SITE
+- **Code:** lib/site-meta.ts, components/SiteFooter.tsx, assets/static-site-footer.tsx
+
 ### DES-SITE-HOME Home page of the shareable site
 
 During export `assets/static-home-page.tsx` replaces `app/page.tsx`. It lists the published manifests: none shows the product `Landing`,

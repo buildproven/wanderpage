@@ -306,6 +306,15 @@ show the product page only while nothing is published.
 
 - **Needs:** SN-08, SN-01
 
+### REQ-UI-09 Preview well when shared and show site icons
+
+When a hosted page is shared, the page shall give Open Graph and X (Twitter) tags with a title, description, canonical URL and a large
+image; the product pages shall use a 1200 × 630 JPEG card, and a published story shall use only its cover photo that the page already shows.
+Every page shall name a favicon (ICO and SVG), a home-screen icon and a web manifest, and every hosted page shall end with the line
+"© 2026 BuildProven. All rights reserved."
+
+- **Needs:** SN-08
+
 ### REQ-UI-06 Ship a permanent demo
 
 The system shall ship a permanent `/demo` page that requires no setup.
