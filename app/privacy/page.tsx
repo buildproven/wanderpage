@@ -4,11 +4,13 @@
 import { signupMode } from "@buildproven/mcp-oauth";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { hostedPageMetadata } from "@/lib/site-meta";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = hostedPageMetadata({
+  path: "/privacy",
   title: "Privacy policy — Wanderpage",
   description: "What hosted Wanderpage stores, for how long, which cookies it sets, and how to delete your data.",
-};
+});
 
 // The names and lifetimes below are the ones `lib/web/session.ts` and `lib/web/upload-link.ts` export; this page does not import them,
 // because shipped app code must not reach into lib/web (tests/cli/local-edition-imports.test.ts). tests/web/privacy-page.test.tsx

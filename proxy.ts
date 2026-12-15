@@ -38,5 +38,8 @@ export function proxy(request: NextRequest) {
 export const config = {
   // API responses manage their own cache and credential behavior. Renew the
   // owner cookie only on document routes.
-  matcher: ["/((?!api/|_next/static|_next/image|icon.svg).*)"],
+  // Site icons, the web manifest and the preview card are static files with no cookie or script to protect.
+  matcher: [
+    "/((?!api/|_next/static|_next/image|favicon\\.ico|favicon\\.svg|apple-touch-icon\\.png|icon-512\\.png|site\\.webmanifest|og-image\\.jpg).*)",
+  ],
 };
