@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Metadata } from "next";
@@ -110,4 +111,19 @@ describe("hosted link previews, site icons and copyright", () => {
       expect(firstImage(images)).toEqual({ url: hero.srcLarge, width: hero.width, height: hero.height, alt: hero.alt });
     }
   });
+  it("ships the icons, manifest and preview card in the npm package, so the local edition and its exports link real files", () => {
+    const packed = JSON.parse(
+        execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+          cwd: root,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        })
+      ) as { files: { path: string }[] }[],
+      paths = new Set(packed[0]!.files.map(file => file.path)),
+      manifest = JSON.parse(readFileSync(publicFile("/site.webmanifest"), "utf8")) as { icons: { src: string }[] },
+      icons = layoutMetadata.icons as { icon: { url: string }[]; apple: { url: string }[] },
+      linked = [...icons.icon, ...icons.apple].map(icon => icon.url),
+      files = [...linked, String(layoutMetadata.manifest), ...manifest.icons.map(icon => icon.src), "/og-image.jpg"];
+    for (const url of files) expect(paths.has(`public${url}`), url).toBe(true);
+  }, 60_000);
 });
