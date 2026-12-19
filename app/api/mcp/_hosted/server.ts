@@ -9,6 +9,7 @@
 // `save_curation` stores Claude's chosen photos, captions and text as the draft, with no AI call on the server. BUI-2206 ends the
 // server's OpenAI use: `start_generation` queues no run, it confirms the draft `save_curation` built and refuses a story without one.
 // BUI-2336 serves the Wanderpage skill (skills/trip-page/SKILL.md) over the MCP Skills extension (`skill.ts`).
+// BUI-2377 counts every finished tool call by day, tool and outcome (`usage.ts`), with no subject, argument or result.
 import type { SignupMode } from "@buildproven/mcp-oauth";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
@@ -22,6 +23,7 @@ import type { UploadLinks } from "@/lib/web/upload-link";
 import type { HostedOwnerSessions } from "@/app/api/mcp/_hosted/owner-sessions";
 import { wanderpageSkills } from "@/app/api/mcp/_hosted/skill";
 import { recordTools, registerToolDoor } from "@/app/api/mcp/_hosted/tool-door";
+import type { ToolUsage } from "@/app/api/mcp/_hosted/usage";
 import { uploadPickerHtml, uploadPickerMeta, uploadPickerMimeType, uploadPickerUri } from "@/app/api/mcp/_hosted/upload-page";
 
 export type HostedServerOptions = {
@@ -53,6 +55,8 @@ export type HostedServerOptions = {
   uploadLinks?: Pick<UploadLinks, "issue">;
   /** Issues one-time download links (`download_page`): Neon `download_links` under the session pepper's download-link key in production. */
   downloadLinks?: Pick<DownloadLinks, "issue">;
+  /** Counts each finished tool call by UTC day, tool and outcome (`mcp_tool_usage` in production). Default: no counting. */
+  usage?: ToolUsage;
 };
 
 const storyId = z.uuid().describe("Story id, as returned by list_stories or create_story");
@@ -200,6 +204,7 @@ export function createHostedServer({
   removeObjects = removeWithNeon,
   uploadLinks,
   downloadLinks,
+  usage,
 }: HostedServerOptions) {
   const server = new McpServer(
     { name: "wanderpage-hosted", version: "1.0.0" },
@@ -208,8 +213,8 @@ export function createHostedServer({
         "Start each chat with run_tool and no arguments: it lists every Wanderpage tool the server has now. A tool in that list but not in your tool list was added after this chat started: call it through run_tool with its name and arguments, never by asking the owner to start a new chat.",
     }
   );
-  // BUI-2220: record every tool so run_tool can list and reach it.
-  const registry = recordTools(server);
+  // BUI-2220: record every tool so run_tool can list and reach it. BUI-2377: and count each call.
+  const registry = recordTools(server, usage);
   // Serverless instances share no event bus and the tool and resource lists are fixed, so no change events are advertised. BUI-2338: an
   // advertised `resources.listChanged` (the SDK's default once a resource is registered) let a `subscriptions/listen` stream stay open
   // with keep-alives until the 300 s function timeout; with nothing advertised the SDK acknowledges an empty subscription and ends it.

@@ -3,8 +3,10 @@
 // tool added in a later release is missing from an open chat. `recordTools` keeps each tool the server registers; `run_tool` with no
 // arguments lists them all, and with a tool name checks the arguments against that tool's current schema on the server and returns the
 // tool's own result. Its own schema never changes. It never runs itself or `delete_story`.
+// BUI-2377: given a `ToolUsage`, `recordTools` also counts every call a tool's handler finishes, by tool name and outcome only.
 import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import type { ToolUsage } from "@/app/api/mcp/_hosted/usage";
 
 type Handler = (args: Record<string, unknown>, extra: unknown) => unknown;
 
@@ -17,18 +19,45 @@ export type ToolRegistry = Map<string, ToolEntry>;
 /** Tools run_tool does not run: itself, and deletion, which the owner always calls directly. */
 export const doorExcluded: ReadonlySet<string> = new Set(["run_tool", "delete_story"]);
 
-/** Record every tool the server registers from now on; call before the first registerTool. */
-export function recordTools(server: McpServer): ToolRegistry {
+const isErrorResult = (result: unknown) =>
+  typeof result === "object" && result !== null && (result as { isError?: unknown }).isError === true;
+
+/**
+ * `handler`, counting each call it finishes under the tool's registered name: `error` when it throws or returns an `isError` result,
+ * else `ok`. The count is awaited (a serverless function may stop once the call answers) and never fails or changes the call.
+ */
+function counted(name: string, handler: Handler, usage: ToolUsage | undefined): Handler {
+  if (!usage) return handler;
+  return async (args, extra) => {
+    let result: unknown;
+    try {
+      result = await handler(args, extra);
+    } catch (error) {
+      await usage.record(name, "error");
+      throw error;
+    }
+    await usage.record(name, isErrorResult(result) ? "error" : "ok");
+    return result;
+  };
+}
+
+/**
+ * Record every tool the server registers from now on; call before the first registerTool. With `usage`, every tool call the handler
+ * finishes is counted, directly or through run_tool (a run_tool call then counts both run_tool and the tool it ran). A call whose
+ * arguments the SDK refuses before the handler runs is not counted.
+ */
+export function recordTools(server: McpServer, usage?: ToolUsage): ToolRegistry {
   const registry: ToolRegistry = new Map();
   const original = server.registerTool.bind(server) as (name: string, config: ToolConfig, handler: Handler) => unknown;
   const recording = (name: string, config: ToolConfig, handler: Handler): unknown => {
+    const run = counted(name, handler, usage);
     registry.set(name, {
       name,
       description: config.description ?? "",
       inputSchema: config.inputSchema ?? z.strictObject({}),
-      handler,
+      handler: run,
     });
-    return original(name, config, handler);
+    return original(name, config, run);
   };
   Object.assign(server, { registerTool: recording });
   return registry;
