@@ -117,6 +117,8 @@ describe("each checkout serves its browser tests on its own ports", () => {
     const servers = [playwright.webServer].flat();
     expect(servers.map(server => server?.url)).toEqual([appUrl, staticUrl]);
     expect(playwright.use?.baseURL).toBe(appUrl);
+    // The list reporter names every spec it runs, in CI too, so a targeted run shows which specs ran.
+    expect(playwright.reporter).toBe("list");
   });
 });
 

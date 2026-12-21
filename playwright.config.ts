@@ -4,6 +4,9 @@ import { appUrl, ports, staticUrl } from "./tests/helpers/e2e-ports";
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: true,
+  // "list" in CI too (Playwright's CI default is "dot"): it names each spec, which Keel's targeted red proof needs to see that the specs
+  // it was given ran (keel gate 18bc297, 2026-12-21, fell back to two full base runs because the dot output named no spec).
+  reporter: "list",
   use: { baseURL: appUrl, trace: "on-first-retry" },
   // The ports are this checkout's own (tests/helpers/e2e-ports.ts), so a server already on them is this checkout's to reuse.
   webServer: [
