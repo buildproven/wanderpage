@@ -1,7 +1,6 @@
-import { execFile, spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { access, readdir, readFile, stat } from "node:fs/promises";
-import { createServer } from "node:http";
 import { extname, join, relative } from "node:path";
 import { promisify } from "node:util";
 import { chromium } from "@playwright/test";
@@ -14,9 +13,12 @@ import { validateStaticExport } from "@/lib/publishing/privacy";
 import { TripManifestSchema } from "@/lib/schemas/trip";
 import type { PhotoSemanticAnalysis } from "@/lib/schemas/analysis";
 import { setTripPublished } from "@/lib/trips/publish";
+import { startNextServer } from "../helpers/server-process";
 import { copySiteScaffold, createPhotoFolder, createTempWorkspace, removeTempWorkspace, repoRoot } from "../helpers/workspace";
 
 const execute = promisify(execFile);
+// Run with node, not `pnpm exec`: a timed-out test must not leave a pnpm wrapper and its program running (tests/helpers/server-process.ts).
+const nextBin = join(repoRoot, "node_modules/next/dist/bin/next");
 
 describe("photo folder to deployed-site artifact", () => {
   let workspace = "",
@@ -86,7 +88,7 @@ describe("photo folder to deployed-site artifact", () => {
     await setTripPublished(workspace, "controlled-coast-test", true);
     await expect(access(join(workspace, "public/trip/generated/controlled-coast-test"))).resolves.toBeUndefined();
 
-    await execute("pnpm", ["exec", "next", "build", "--webpack", workspace], {
+    await execute(process.execPath, [nextBin, "build", "--webpack", workspace], {
       cwd: repoRoot,
       env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1", WANDERPAGE_WORKSPACE: workspace },
       maxBuffer: 10_000_000,
@@ -100,7 +102,7 @@ describe("photo folder to deployed-site artifact", () => {
     await expectTextAbsent(exported, ["45.882", "-123.962", "Wanderpage Integration Camera"]);
     await expectTextAbsent(manifestOutput, ["45.882", "-123.962", "Wanderpage Integration Camera"]);
 
-    const server = await nextServer(workspace),
+    const server = await startNextServer(workspace, { WANDERPAGE_WORKSPACE: workspace }),
       browser = await chromium.launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }),
@@ -139,10 +141,9 @@ describe("photo folder to deployed-site artifact", () => {
       const cliInput = await createPhotoFolder(cliWorkspace, { count: 4, gps: false });
       const originalHashes = await fileHashes(cliInput);
       await execute(
-        "pnpm",
+        process.execPath,
         [
-          "exec",
-          "tsx",
+          join(repoRoot, "node_modules/tsx/dist/cli.mjs"),
           join(repoRoot, "scripts/trip.ts"),
           "--input",
           cliInput,
@@ -161,7 +162,7 @@ describe("photo folder to deployed-site artifact", () => {
       expect(manifest.photos.length).toBeGreaterThan(0);
       expect(manifest.published).toBe(false);
       await setTripPublished(cliWorkspace, "cli-folder-test", true);
-      await execute("pnpm", ["exec", "next", "build", "--webpack", cliWorkspace], {
+      await execute(process.execPath, [nextBin, "build", "--webpack", cliWorkspace], {
         cwd: repoRoot,
         env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1", WANDERPAGE_WORKSPACE: cliWorkspace },
         maxBuffer: 10_000_000,
@@ -270,42 +271,4 @@ async function expectTextAbsent(path: string, values: string[]): Promise<void> {
       for (const value of values) expect(text).not.toContain(value);
     }
   }
-}
-
-async function nextServer(root: string) {
-  const server = createServer(async (_request, response) => {
-    response.writeHead(204).end();
-  });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("Static test server did not bind a TCP port");
-  const port = address.port;
-  await new Promise<void>((resolve, reject) => server.close(error => (error ? reject(error) : resolve())));
-  const child = spawn("pnpm", ["exec", "next", "start", root, "--port", String(port)], {
-    cwd: repoRoot,
-    env: { ...process.env, WANDERPAGE_WORKSPACE: root },
-    stdio: "ignore",
-  });
-  const url = `http://127.0.0.1:${port}`;
-  for (let attempt = 0; attempt < 40; attempt++) {
-    try {
-      if ((await fetch(url)).ok)
-        return {
-          url,
-          close: () =>
-            new Promise<void>(resolve => {
-              child.once("exit", () => resolve());
-              child.kill("SIGTERM");
-            }),
-        };
-    } catch {
-      // The server is still starting.
-    }
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-  child.kill("SIGTERM");
-  throw new Error("Next test server did not become ready.");
 }

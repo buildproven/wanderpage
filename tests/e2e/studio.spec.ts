@@ -9,7 +9,9 @@ const manifest = {
 
 // @verifies DES-STUDIO-UI, ARCH-STUDIO, REQ-UI-02, REQ-UI-03, REQ-PUB-09, SN-01, SN-05
 test("creates a story through the local Studio interface", async ({ page, context }) => {
-  let jobReads = 0;
+  // The job stays running until the test has seen its progress, so a slow browser cannot miss the running state: Studio polls every
+  // 650 ms, and a fixture that finished on the second read showed the progress heading for one poll only (keel gate 4b5839e, 2026-12-12).
+  let progressSeen = false;
   await page.route("**/api/**", async route => {
     const request = route.request(),
       path = new URL(request.url()).pathname;
@@ -19,8 +21,7 @@ test("creates a story through the local Studio interface", async ({ page, contex
     if (path === "/api/folders/pick") return route.fulfill({ json: { path: "/Users/test/Pictures/Oregon" } });
     if (path === "/api/jobs" && request.method() === "POST") return route.fulfill({ status: 202, json: { id: "fixture-job" } });
     if (path === "/api/jobs/fixture-job") {
-      jobReads++;
-      if (jobReads < 2)
+      if (!progressSeen)
         return route.fulfill({
           json: {
             id: "fixture-job",
@@ -64,6 +65,7 @@ test("creates a story through the local Studio interface", async ({ page, contex
   await page.getByLabel(/Story title/).fill("Oregon, held in light");
   await page.getByRole("button", { name: /Build my Wanderpage/ }).click();
   await expect(page.getByRole("heading", { name: /Analyzing contact sheet/ })).toBeVisible();
+  progressSeen = true;
   await expect(page.getByText("Draft ready for review")).toBeVisible();
   await expect(page.getByRole("heading", { name: "A Line Along the Pacific" })).toBeVisible();
   await expect(page.getByText("Privacy check")).toBeVisible();
