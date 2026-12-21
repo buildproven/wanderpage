@@ -85,7 +85,7 @@ export async function startServerProcess(
 }
 
 /** `next start <root>` on a free port, run with node so that close() stops it. */
-export async function startNextServer(root: string, env: NodeJS.ProcessEnv = {}): Promise<ServerProcess> {
+export async function startNextServer(root: string, env: Record<string, string> = {}): Promise<ServerProcess> {
   const port = await freePort();
   return startServerProcess(join(repoRoot, "node_modules/next/dist/bin/next"), ["start", root, "--port", String(port)], {
     port,
