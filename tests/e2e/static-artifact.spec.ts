@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { staticUrl } from "../helpers/e2e-ports";
 
 // @verifies ARCH-SITE, REQ-UI-05, REQ-PUB-06, SN-08
 test("the exact static rollback artifact serves a complete story", async ({ page }) => {
@@ -10,7 +11,7 @@ test("the exact static rollback artifact serves a complete story", async ({ page
   page.on("console", message => {
     if (message.type() === "error") consoleErrors.push(message.text());
   });
-  await page.goto("http://127.0.0.1:4174/demo/", { waitUntil: "networkidle" });
+  await page.goto(`${staticUrl}/demo/`, { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { name: "A Line Along the Pacific" })).toBeVisible();
   const images = page.locator("img");
   await expect(images.first()).toBeVisible();

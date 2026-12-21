@@ -1,8 +1,8 @@
-import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { claudeValidateTestTimeoutMs, validatePlugin } from "../helpers/claude-validate";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const productionHost = "wanderpage.buildproven.ai";
@@ -18,35 +18,31 @@ async function readJson<T>(path: string): Promise<T> {
 
 const plain = (text: string) => text.replace(/\s+/g, " ");
 
-function claudeCliMissing(): string | null {
-  const probe = spawnSync("claude", ["--version"], { encoding: "utf8" });
-  if (probe.error) return `claude CLI not found on PATH (${probe.error.message})`;
-  if (probe.status !== 0) return `claude --version exited ${probe.status}`;
-  return null;
-}
-
 describe("REQ-PLUGIN requirements", () => {
   // @verifies REQ-PLUGIN-1
-  it("REQ-PLUGIN-1: the repo root is the wanderpage plugin at the package.json version and validates without a version warning", async ctx => {
-    const plugin = await readJson<{ name?: unknown; version?: unknown }>(".claude-plugin/plugin.json");
-    const pkg = await readJson<{ version: string; scripts: { test: string } }>("package.json");
-    expect(plugin.name).toBe("wanderpage");
-    expect(plugin.version).toBe(pkg.version);
-    expect(pkg.scripts.test).toMatch(/^vitest run\b/);
+  it(
+    "REQ-PLUGIN-1: the repo root is the wanderpage plugin at the package.json version and validates without a version warning",
+    { timeout: claudeValidateTestTimeoutMs },
+    async ctx => {
+      const plugin = await readJson<{ name?: unknown; version?: unknown }>(".claude-plugin/plugin.json");
+      const pkg = await readJson<{ version: string; scripts: { test: string } }>("package.json");
+      expect(plugin.name).toBe("wanderpage");
+      expect(plugin.version).toBe(pkg.version);
+      expect(pkg.scripts.test).toMatch(/^vitest run\b/);
 
-    const missing = claudeCliMissing();
-    if (missing) {
-      const reason = `REQ-PLUGIN-1 validate skipped: ${missing}`;
-      console.warn(reason);
-      ctx.skip(reason);
+      const validation = await validatePlugin();
+      if (validation.missing !== undefined) {
+        const reason = `REQ-PLUGIN-1 validate skipped: ${validation.missing}`;
+        console.warn(reason);
+        return ctx.skip(reason);
+      }
+      const output = validation.output;
+      expect(validation.status, output).toBe(0);
+      expect(output).toMatch(/Validation passed/i);
+      expect(output).not.toMatch(/MANIFEST_NOT_FOUND|No version specified/i);
+      expect(output).toContain(`mcpServers: wanderpage http ${productionMcpUrl}`);
     }
-    const validation = spawnSync("claude", ["plugin", "validate", "."], { cwd: repoRoot, encoding: "utf8" });
-    const output = `${validation.stdout}${validation.stderr}`;
-    expect(validation.status, output).toBe(0);
-    expect(output).toMatch(/Validation passed/i);
-    expect(output).not.toMatch(/MANIFEST_NOT_FOUND|No version specified/i);
-    expect(output).toContain(`mcpServers: wanderpage http ${productionMcpUrl}`);
-  }, 60_000);
+  );
 
   // @verifies REQ-PLUGIN-2
   it("REQ-PLUGIN-2: .mcp.json holds only the hosted http server and plugin.json declares only its host", async () => {

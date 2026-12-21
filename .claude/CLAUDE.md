@@ -34,7 +34,8 @@ pushing. Pull requests merge themselves once the QA Architect workflow is green
 ## Gotchas
 
 - Tests that spawn git must strip `GIT_*` env; run tsx via `node node_modules/tsx/dist/cli.mjs`, not `pnpm exec`. Anything run via npx must use relative imports, not `@/`.
-- Under heavy host load (`uptime` > 100), photo-folder integration and `tests/pipeline/run.test.ts` time out; they pass idle and in CI.
+- Under heavy host load (`uptime` > 100), CPU-bound tests (`tests/pipeline/run.test.ts`, image-pipeline MCP tests) can pass the 5 s default; they pass idle and in CI.
+- Tests stay off the host: `tests/helpers/no-network.ts` fails any unit test that connects off this machine; start test servers with `tests/helpers/server-process.ts` (node, never `pnpm exec`: pnpm 11 does not pass SIGTERM on, so the server never stops); run the Claude CLI only through `tests/helpers/claude-validate.ts` (private HOME); fake a tool with `tests/helpers/system-path.ts` so the host copy is not on PATH; Playwright ports come from `tests/helpers/e2e-ports.ts` (one pair per checkout). `tests/qa/host-isolation.test.ts` enforces each.
 - After pulling main, run `pnpm install --frozen-lockfile` before `pnpm release:*`.
 - Pre-push runs `scripts/smart-test-strategy.sh`, gitleaks and `pnpm audit --audit-level=high --prod`; never bypass.
 - Verify a release by cold-installing the published version and loading `/studio`.
