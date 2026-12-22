@@ -19,8 +19,8 @@ const offline = {
 };
 
 const build = (leak: boolean) => async (site: string) => {
-  await mkdir(join(site, "out"), { recursive: true });
-  await writeFile(join(site, "out/index.html"), leak ? "<p>/Users/alice/Pictures/IMG_1.jpg</p>" : "<p>Clean</p>");
+  await mkdir(join(site, "out/site"), { recursive: true });
+  await writeFile(join(site, "out/site/index.html"), leak ? "<p>/Users/alice/Pictures/IMG_1.jpg</p>" : "<p>Clean</p>");
 };
 
 async function connect(root: string, publishing?: PublishOptions) {

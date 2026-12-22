@@ -135,7 +135,7 @@ export function createServer({ root, dependencies, publishing }: ServerOptions) 
     {
       title: "Publish a trip and build the site",
       description:
-        "Publish the draft, build the static site into out/, and run the privacy scan. Returns the out/ path and the scan result; when the scan finds anything it returns the findings as an error, deploys nothing, and puts the draft back.",
+        "Publish the draft, build the static site into out/, and run the privacy scan on the shareable site out/site/. Returns the out/site/ path and the scan result; when the scan finds anything it returns the findings as an error, deploys nothing, and puts the draft back.",
       inputSchema: getInput,
     },
     ({ slug: name }, ctx) =>

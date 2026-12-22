@@ -231,6 +231,10 @@ The system shall write a local report of decisions and shall report the publishe
 
 When a story is published, the export shall write a shareable site folder that contains the user's story and no Studio page, no demo page, and
 no demo-trip images.
+When no story is published, the export shall write no shareable site folder, because its home page is then the product page that links to
+the demo.
+When a deploy starts and that folder does not exist, the deploy shall call no deployer and shall say that no story is published and how to
+publish one.
 When the trip is deployed or previewed as a static site, the deploy command and the static preview shall use that folder, not the whole
 export.
 
@@ -302,11 +306,29 @@ show the product page only while nothing is published.
 
 - **Needs:** SN-08, SN-01
 
+### REQ-UI-09 Preview well when shared and show site icons
+
+When a hosted page is shared, the page shall give Open Graph and X (Twitter) tags with a title, description, canonical URL and a large
+image; the product pages shall use a 1200 × 630 JPEG card, and a published story shall use only its cover photo that the page already shows.
+Every page shall name a favicon (ICO and SVG), a home-screen icon and a web manifest, and every hosted page shall end with the line
+"© 2026 BuildProven. All rights reserved."
+
+- **Needs:** SN-08
+
 ### REQ-UI-06 Ship a permanent demo
 
 The system shall ship a permanent `/demo` page that requires no setup.
 
 - **Needs:** SN-06
+
+### REQ-UI-08 Show how to use Wanderpage in Claude
+
+The landing page shall have one "Use it in Claude" section that gives the plugin steps in this order: connect the Wanderpage plugin in
+claude.ai with its server URL (`https://wanderpage.buildproven.ai/api/mcp`), ask Claude to make a trip page from the photos, open the
+upload link, publish the draft, and download the ZIP. The section shall say who can sign in (invite-only unless open signup is on), and the
+landing page shall not link to the retired browser creator (`/create`).
+
+- **Needs:** SN-06, SN-09
 
 ### REQ-CLI-01 Start with one command
 
@@ -414,8 +436,8 @@ built with `buildContactSheet` from the published WebP files (never the original
 
 ### REQ-MCP-7 Publish a site through MCP
 
-When `publish_site` is called with a slug, the system shall publish the draft, build the static site, run the privacy scan, and return the
-`out/` path and the scan result; when the scan finds anything, it shall return the findings as a tool error and deploy nothing.
+When `publish_site` is called with a slug, the system shall publish the draft, build the static site, run the privacy scan on the shareable
+site `out/site/` (no Studio or demo page), and return the `out/site/` path and the scan result; when the scan finds anything, it shall return the findings as a tool error and deploy nothing.
 
 - **Needs:** SN-09, SN-03, SN-04
 
@@ -576,6 +598,22 @@ require explicit consent before a spending run.
 
 The package shall declare no `latest` dependency range, shall ship only an allowlist of files, and shall pass a high-severity production
 dependency audit.
+
+- **Needs:** SN-11
+
+### REQ-DEPS-4 Lock advised dependencies at or above their patched floors
+
+For each package with a Dependabot advisory that no Dependabot update could reach (fast-uri 4.x, qs 6.x, js-yaml 4.x, vite 8.x, node-forge
+1.x, postcss-selector-parser 7.x, and minimatch 11.x), every version of it that `pnpm-lock.yaml` locks on the advised major line shall be at
+or above the first patched release of that line.
+
+- **Needs:** SN-11
+
+### REQ-DEPS-5 Keep dependency overrides from admitting vulnerable versions
+
+Every override in `pnpm-workspace.yaml` that targets an advised package (by bare name or by a `name@range` selector) shall exclude every
+version below that package's patched floor, including the vulnerable versions the earlier overrides admitted (fast-uri 4.2.1, qs 6.16.0,
+and minimatch 10.2.5).
 
 - **Needs:** SN-11
 

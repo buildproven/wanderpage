@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { access, cp, readdir, rename, rm, stat } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
+import { listTrips } from "./trips/publish";
 
 const priorPrefix = ".out-prior-";
 const stagedPrefix = ".out-next-";
@@ -63,7 +64,8 @@ export async function replaceStaticOutput(root: string, builtOutput: string) {
     stagedOutput = join(root, `${stagedPrefix}${randomUUID()}`),
     priorOutput = join(root, `${priorPrefix}${randomUUID()}`);
   await cp(builtOutput, stagedOutput, { recursive: true });
-  await writeShareableSite(stagedOutput);
+  // With no published story the export's home page is the product page, which links to the demo the site leaves out, so there is no site to host.
+  if (await hasPublishedStory(root)) await writeShareableSite(stagedOutput);
   let preservedPrior = false;
   try {
     if (await exists(output)) {
@@ -78,6 +80,10 @@ export async function replaceStaticOutput(root: string, builtOutput: string) {
   } finally {
     await rm(stagedOutput, { recursive: true, force: true });
   }
+}
+
+async function hasPublishedStory(root: string) {
+  return (await listTrips(root)).some(trip => trip.manifest.published);
 }
 
 async function newestPath(paths: string[]) {

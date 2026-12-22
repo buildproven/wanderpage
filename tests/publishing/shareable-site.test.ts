@@ -1,6 +1,8 @@
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import rawManifest from "@/data/trip.demo.json";
+import { TripManifestSchema } from "@/lib/schemas/trip";
 import { replaceStaticOutput } from "@/lib/static-output";
 import { createTempWorkspace, removeTempWorkspace } from "../helpers/workspace";
 
@@ -38,6 +40,12 @@ async function writeTree(directory: string) {
   }
 }
 
+/** The shareable site is written only when a story is published (BUI-2415). */
+async function writePublishedStory(root: string) {
+  await mkdir(join(root, "data/trips"), { recursive: true });
+  await writeFile(join(root, "data/trips/oregon.json"), JSON.stringify({ ...TripManifestSchema.parse(rawManifest), published: true }));
+}
+
 // @verifies DES-PUB-EXPORT, ARCH-PUBLISH, REQ-PUB-08, REQ-PUB-10, SN-05, SN-08
 describe("shareable site folder", () => {
   const workspaces: string[] = [];
@@ -48,6 +56,7 @@ describe("shareable site folder", () => {
     workspaces.push(root);
     const output = join(root, "built");
     await writeTree(output);
+    await writePublishedStory(root);
     await replaceStaticOutput(root, output);
     return root;
   }
@@ -87,6 +96,7 @@ describe("shareable site folder", () => {
     await mkdir(join(output, "trips"), { recursive: true });
     await writeFile(join(output, "trips/studio.html"), "mine");
     await writeFile(join(output, "trips/demo.html"), "mine");
+    await writePublishedStory(root);
     await replaceStaticOutput(root, output);
     expect(await files(join(root, "out/site"))).toEqual(["trips/demo.html", "trips/studio.html"]);
   });

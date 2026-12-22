@@ -1,8 +1,8 @@
-import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { claudeValidateTestTimeoutMs, validatePlugin } from "../helpers/claude-validate";
 import { assertPreviewUrl } from "@/lib/web/preview-policy";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -22,13 +22,6 @@ async function readJson<T>(path: string): Promise<T> {
   return JSON.parse(await readFile(join(repoRoot, path), "utf8")) as T;
 }
 
-function claudeCliMissing(): string | null {
-  const probe = spawnSync("claude", ["--version"], { encoding: "utf8" });
-  if (probe.error) return `claude CLI not found on PATH (${probe.error.message})`;
-  if (probe.status !== 0) return `claude --version exited ${probe.status}`;
-  return null;
-}
-
 function claudeSection(readme: string): string {
   const section = readme.split(/^## /m).find(text => text.startsWith("Use Wanderpage in Claude"));
   if (!section) throw new Error("README.md has no Use Wanderpage in Claude section");
@@ -38,28 +31,24 @@ function claudeSection(readme: string): string {
 // @verifies ARCH-MCP
 describe("the Claude plugin package", () => {
   // @verifies REQ-AGENT-2
-  it("REQ-PLUGIN-1 (BUI-2101 R3) validates at the repo root as part of npm test", async ctx => {
+  it("REQ-PLUGIN-1 (BUI-2101 R3) validates at the repo root as part of npm test", { timeout: claudeValidateTestTimeoutMs }, async ctx => {
     const plugin = await readJson<PluginManifest>(".claude-plugin/plugin.json");
     const pkg = await readJson<{ scripts: { test: string } }>("package.json");
     expect(plugin.name).toBe("wanderpage");
     expect(plugin.description.length).toBeGreaterThan(0);
     expect(pkg.scripts.test).toMatch(/^vitest run\b/);
 
-    const missing = claudeCliMissing();
-    if (missing) {
-      const reason = `REQ-PLUGIN-1 skipped: ${missing}`;
+    const validation = await validatePlugin();
+    if (validation.missing !== undefined) {
+      const reason = `REQ-PLUGIN-1 skipped: ${validation.missing}`;
       console.warn(reason);
-      ctx.skip(reason);
+      return ctx.skip(reason);
     }
-    const validation = spawnSync("claude", ["plugin", "validate", "."], {
-      cwd: repoRoot,
-      encoding: "utf8",
-    });
-    const output = `${validation.stdout}${validation.stderr}`;
+    const output = validation.output;
     expect(validation.status, output).toBe(0);
     expect(output).toMatch(/Validation passed/i);
     expect(output).not.toMatch(/MANIFEST_NOT_FOUND/);
-  }, 60_000);
+  });
 
   // @verifies REQ-AGENT-2
   it("BUI-2101 R1 (REQ-PLUGIN-2): .mcp.json names one http server at the production /api/mcp", async () => {
@@ -188,25 +177,28 @@ describe("the Claude plugin package", () => {
   });
 
   // @verifies REQ-AGENT-2
-  it("REQ-PLUGIN-1 carries the package.json version, so validate reports no version warning", async ctx => {
-    const plugin = await readJson<{ version?: unknown }>(".claude-plugin/plugin.json");
-    const manifest = await readJson<{ version?: unknown }>("manifest.json");
-    const pkg = await readJson<{ version: string }>("package.json");
-    expect(pkg.version).toMatch(/^\d+\.\d+\.\d+/);
-    expect(plugin.version).toBe(pkg.version);
-    expect(manifest.version).toBe(pkg.version);
+  it(
+    "REQ-PLUGIN-1 carries the package.json version, so validate reports no version warning",
+    { timeout: claudeValidateTestTimeoutMs },
+    async ctx => {
+      const plugin = await readJson<{ version?: unknown }>(".claude-plugin/plugin.json");
+      const manifest = await readJson<{ version?: unknown }>("manifest.json");
+      const pkg = await readJson<{ version: string }>("package.json");
+      expect(pkg.version).toMatch(/^\d+\.\d+\.\d+/);
+      expect(plugin.version).toBe(pkg.version);
+      expect(manifest.version).toBe(pkg.version);
 
-    const missing = claudeCliMissing();
-    if (missing) {
-      const reason = `REQ-PLUGIN-1 version warning check skipped: ${missing}`;
-      console.warn(reason);
-      ctx.skip(reason);
+      const validation = await validatePlugin();
+      if (validation.missing !== undefined) {
+        const reason = `REQ-PLUGIN-1 version warning check skipped: ${validation.missing}`;
+        console.warn(reason);
+        return ctx.skip(reason);
+      }
+      const output = validation.output;
+      expect(validation.status, output).toBe(0);
+      expect(output).not.toMatch(/No version specified/i);
     }
-    const validation = spawnSync("claude", ["plugin", "validate", "."], { cwd: repoRoot, encoding: "utf8" });
-    const output = `${validation.stdout}${validation.stderr}`;
-    expect(validation.status, output).toBe(0);
-    expect(output).not.toMatch(/No version specified/i);
-  }, 60_000);
+  );
 
   // @verifies REQ-AGENT-3
   it("REQ-AGENT-3 names the default project folder as wanderpage in the folder where npx ran", async () => {

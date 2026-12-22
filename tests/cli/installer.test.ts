@@ -5,12 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { systemPath } from "../helpers/system-path";
 import { removeTempWorkspace, repoRoot } from "../helpers/workspace";
 
 const execute = promisify(execFile);
 const script = (name: string) => readFile(join(repoRoot, name), "utf8");
 let sandbox = "",
   dist = "",
+  tools = "",
   archiveName = "",
   seq = 0;
 
@@ -23,6 +25,21 @@ const nodeStub = (version: string) => `#!/bin/sh\n[ "$1" = "--version" ] && echo
 // Records how it was started: which program it is, its arguments, and what PATH and cache it was given.
 const npxStub = () =>
   `#!/bin/sh\n{ echo "args: $*"; echo "path: $PATH"; echo "cache: \${npm_config_cache:-}"; echo "node: $(command -v node)"; } >> "$NPX_LOG"\nexit 0\n`;
+
+// The installer's only downloader: it copies a file:// URL and fails like curl for anything else, so no run can reach the network or
+// depend on the host's curl (P-NO-HOST-TOOLS). FAKE_CURL_SILENT_FAILURE=1 acts like curl 8.14.1, which exits 0 after `--retry` gives up.
+const curlStub = () =>
+  [
+    "#!/bin/sh",
+    'out=""; url=""',
+    "while [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2 ;; -*) shift ;; *) url=$1; shift ;; esac; done",
+    "path=${url#file://}",
+    'if [ "$path" != "$url" ] && [ -f "$path" ]; then cp "$path" "$out"; exit 0; fi',
+    'echo "curl: (37) Couldn\'t open file $path" >&2',
+    '[ "${FAKE_CURL_SILENT_FAILURE:-}" = 1 ] && exit 0',
+    "exit 37",
+    "",
+  ].join("\n");
 
 async function writeExecutable(path: string, content: string) {
   await writeFile(path, content);
@@ -52,13 +69,18 @@ beforeAll(async () => {
   await writeExecutable(join(tree, "node"), nodeStub("v24.99.0"));
   await writeExecutable(join(tree, "npx"), npxStub());
   await execute("tar", ["-czf", join(pack, archiveName), "-C", pack, `node-v24.99.0-${platformName()}`]);
+  // The system programs the script needs, without any host downloader or Node.js.
+  tools = await systemPath(join(sandbox, "tools"), ["curl", "wget", "node", "npx", "npm"]);
+  await writeExecutable(join(tools, "curl"), curlStub());
 });
 afterAll(async () => {
   if (sandbox) await removeTempWorkspace(sandbox);
 });
 
 // One isolated run: its own fake home folder, its own PATH shim folder, and the stand-in nodejs.org.
-async function install(options: { systemNode?: string; args?: string[]; distUrl?: string; run?: string } = {}) {
+async function install(
+  options: { systemNode?: string; args?: string[]; distUrl?: string; run?: string; env?: Record<string, string> } = {}
+) {
   const run = options.run ?? join(sandbox, `run-${++seq}`),
     home = join(run, "home"),
     shims = join(run, "shims"),
@@ -74,10 +96,11 @@ async function install(options: { systemNode?: string; args?: string[]; distUrl?
     env: {
       NODE_ENV: "test",
       HOME: home,
-      PATH: `${shims}:/usr/bin:/bin`,
+      PATH: `${shims}:${tools}`,
       TMPDIR: run,
       NPX_LOG: log,
       WANDERPAGE_NODE_BASE_URL: options.distUrl ?? `file://${dist}`,
+      ...options.env,
     },
   })
     .then(({ stdout, stderr }) => ({ code: 0, stdout, stderr }))
@@ -152,6 +175,26 @@ describe("one-line installer for macOS and Linux", () => {
     expect(result.log).toBe("");
     expect(result.stderr).toContain("could not download the Node.js checksum list");
     expect(result.tempLeftovers).toEqual([]);
+  });
+
+  it("treats a download that curl reports as done but never wrote as failed", async () => {
+    const result = await install({ systemNode: "", distUrl: "file:///nonexistent", env: { FAKE_CURL_SILENT_FAILURE: "1" } });
+    expect(result.code).toBe(1);
+    expect(result.log).toBe("");
+    expect(result.stderr).toContain("could not download the Node.js checksum list");
+    expect(result.stderr).not.toContain("lists no Node.js build");
+    expect(result.tempLeftovers).toEqual([]);
+  });
+
+  it("finds only the fixture's curl and no host Node.js on the PATH it gives the script", async () => {
+    const { stdout } = await execute(
+      "/bin/sh",
+      ["-c", "command -v curl; command -v wget || echo no-wget; command -v node || echo no-node"],
+      {
+        env: { NODE_ENV: "test", PATH: tools },
+      }
+    );
+    expect(stdout.trim().split("\n")).toEqual([join(tools, "curl"), "no-wget", "no-node"]);
   });
 
   it("fails clearly when nodejs.org lists no build for this platform", async () => {

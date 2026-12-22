@@ -32,14 +32,18 @@ node_is_suitable() {
   if [ -n "$prefix" ]; then [ -x "${prefix}npx" ]; else command -v npx >/dev/null 2>&1; fi
 }
 
+# A download counts only when the tool succeeds and the file is there and not empty: curl 8.14.1 (macOS) exits 0 after
+# `--retry` gives up on a failed transfer, so its exit status alone does not prove a download.
 fetch() {
+  rm -f "$2"
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --retry 3 -o "$2" "$1"
+    curl -fsSL --retry 3 -o "$2" "$1" || return 1
   elif command -v wget >/dev/null 2>&1; then
-    wget -q -O "$2" "$1"
+    wget -q -O "$2" "$1" || return 1
   else
     fail "curl or wget is needed to download Node.js."
   fi
+  [ -s "$2" ]
 }
 
 sha256_of() {

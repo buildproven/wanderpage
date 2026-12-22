@@ -1,6 +1,6 @@
 // @design DES-REL-RELEASE
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { compareVersions } from "../bin/local-edition.js";
+import { changelogProblem } from "./release-changelog";
 import { assertOnCleanUpToDateMain, git, run } from "./release-git";
 
 /** Files besides package.json whose top-level "version" must equal the package version (REQ-PLUGIN-1, the .mcpb manifest). */
@@ -36,20 +36,6 @@ function plannedVersion(current: string, bump: Bump): string {
   return `${major}.${minor}.${patch + 1}`;
 }
 
-/**
- * Why CHANGELOG.md is not ready for `version`, or undefined when it is: it needs a `## <version>` entry, and its first entry must not be older
- * than `version` (the rule the CHANGELOG test applies on push, BUI-2137), so the release stops before it bumps, branches or commits.
- */
-function changelogProblem(changelog: string, version: string): string | undefined {
-  const fix = `Add a "## ${version}" entry to CHANGELOG.md on main first (in its own PR), then run the release again.`;
-  const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  if (!new RegExp(`^## ${escaped}(?=\\s|$)`, "m").test(changelog)) return `CHANGELOG.md has no entry for ${version}. ${fix}`;
-  const first = /^## (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?=\s|$)/m.exec(changelog)?.[1];
-  if (first === undefined || compareVersions(first, version) < 0)
-    return `CHANGELOG.md's first entry is ${first ?? "not a version"}, older than the next version ${version}. ${fix}`;
-  return undefined;
-}
-
 const bump = process.argv[2];
 if (bump !== "patch" && bump !== "minor" && bump !== "major") {
   console.error(`Usage: tsx scripts/release-open-pr.ts <patch|minor|major>`);
@@ -79,9 +65,10 @@ try {
   if (nextVersion !== expectedVersion)
     throw new Error(`npm bumped to ${nextVersion}, but CHANGELOG.md was checked for ${expectedVersion}.`);
   for (const { path, file } of versioned) writeVersion(path, file, nextVersion);
-  branch = `chore/release-v${nextVersion}`;
+  const releaseBranch = `chore/release-v${nextVersion}`;
 
-  git("checkout", "-b", branch);
+  git("checkout", "-b", releaseBranch);
+  branch = releaseBranch;
   git("add", "package.json", ...versionedFiles);
   git("commit", "-m", `chore: release v${nextVersion}`);
   git("push", "-u", "origin", branch);
@@ -106,6 +93,15 @@ try {
     console.error(`Left on branch "${branch}" — recover with:`);
     console.error(`  git checkout main && git branch -D ${branch}`);
     console.error(`(and delete the remote branch too if it was already pushed: git push origin --delete ${branch})`);
+  } else {
+    // The tree was clean on main when the script started (assertOnCleanUpToDateMain), so every tracked change now comes from the bump.
+    try {
+      git("checkout", "--", ".");
+      console.error("Restored the version files on main. Nothing was committed or pushed.");
+    } catch (restoreError) {
+      console.error(`Could not restore the version files: ${restoreError instanceof Error ? restoreError.message : String(restoreError)}`);
+      console.error("Recover with: git checkout -- .");
+    }
   }
   process.exit(1);
 }

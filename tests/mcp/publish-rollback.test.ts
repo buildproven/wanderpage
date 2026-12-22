@@ -49,8 +49,8 @@ describe("publish_site rollback", () => {
     const slug = created.data.slug as string,
       manifestPath = join(root, "data/trips", `${slug}.json`);
     const build = (leak: boolean) => async (site: string) => {
-      await mkdir(join(site, "out"), { recursive: true });
-      await writeFile(join(site, "out/index.html"), leak ? "<p>/Users/alice/Pictures/IMG_1.jpg</p>" : "<p>Clean</p>");
+      await mkdir(join(site, "out/site"), { recursive: true });
+      await writeFile(join(site, "out/site/index.html"), leak ? "<p>/Users/alice/Pictures/IMG_1.jpg</p>" : "<p>Clean</p>");
     };
 
     const first = await call(await connect(root, { buildSite: build(false) }), "publish_site", { slug });

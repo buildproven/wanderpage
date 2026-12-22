@@ -1,18 +1,11 @@
-import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { claudeValidateTestTimeoutMs, validatePlugin } from "../helpers/claude-validate";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-
-function claudeCliMissing(): string | null {
-  const probe = spawnSync("claude", ["--version"], { encoding: "utf8" });
-  if (probe.error) return `claude CLI not found on PATH (${probe.error.message})`;
-  if (probe.status !== 0) return `claude --version exited ${probe.status}`;
-  return null;
-}
 
 describe("REQ-PLUGIN-1 agent instructions stay out of the plugin root (BUI-2413)", () => {
   // @verifies REQ-PLUGIN-1
@@ -32,15 +25,14 @@ describe("REQ-PLUGIN-1 agent instructions stay out of the plugin root (BUI-2413)
   });
 
   // @verifies REQ-PLUGIN-1
-  it("validates at the repo root with no warnings", async ctx => {
-    const missing = claudeCliMissing();
-    if (missing) {
-      const reason = `REQ-PLUGIN-1 context validate skipped: ${missing}`;
+  it("validates at the repo root with no warnings", { timeout: claudeValidateTestTimeoutMs }, async ctx => {
+    const validation = await validatePlugin();
+    if (validation.missing !== undefined) {
+      const reason = `REQ-PLUGIN-1 context validate skipped: ${validation.missing}`;
       console.warn(reason);
-      ctx.skip(reason);
+      return ctx.skip(reason);
     }
-    const validation = spawnSync("claude", ["plugin", "validate", "."], { cwd: repoRoot, encoding: "utf8" });
-    const output = `${validation.stdout}${validation.stderr}`;
+    const output = validation.output;
     expect(validation.status, output).toBe(0);
     expect(output).toMatch(/Validation passed/i);
     expect(output).not.toMatch(/CLAUDE\.md at the plugin root/);

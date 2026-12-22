@@ -138,6 +138,8 @@ match a forbidden pattern (a `/Users/` or `\Users\` path, `.trip-output`, `.trip
 configured secret. `privacy-check.ts` runs it against `out/` and exits non-zero with every finding. `deployAfterPrivacyScan` is the single deploy
 gate: it runs the scan (with `configuredSecrets()` from the environment unless the caller passes secrets) and calls the deployer once only
 when there is no finding; otherwise it returns the findings and deploys nothing. Callers raise `PrivacyScanError`, which lists every finding.
+When the folder to deploy does not exist (the export writes no `out/site/` while no story is published), it throws `MissingSiteError` before
+the scan, naming the folder and the next step (publish a story, rebuild, deploy again), and deploys nothing.
 
 - **Realizes:** ARCH-PUBLISH
 - **Code:** lib/publishing/privacy.ts, scripts/privacy-check.ts
@@ -182,7 +184,8 @@ package manager has to be on PATH.
 `out/` is the whole export and Studio loads from it, so it also holds `studio.html`, `demo.html` and the demo-trip images. Before the swap,
 `writeShareableSite` copies the staged export into `out/site/` and leaves out `studio`, `demo`, their `.html` and `.txt` files, and `trip/demo`.
 `out/site/` is the folder to host: it holds the user's story and no Studio or demo page. Studio and the README name it. The swap replaces `out/`
-and `out/site/` together.
+and `out/site/` together. `replaceStaticOutput` writes `out/site/` only when a manifest under `data/trips` is published: with none, the home
+page is the product page, which links to `/demo` and loads `/trip/demo` images that the site leaves out, so the swap leaves no `out/site/`.
 
 - **Realizes:** ARCH-PUBLISH
 - **Code:** lib/static-output.ts, lib/static-export-run.ts, scripts/static-export.ts
@@ -239,6 +242,18 @@ Wanderpage plugin in claude.ai, say "make a trip page from my photos", open the 
 
 - **Realizes:** ARCH-SITE
 - **Code:** components/Landing.tsx, app/page.tsx, app/layout.tsx
+
+### DES-SITE-META Link previews, site icons and copyright
+
+`lib/site-meta.ts` holds the hosted origin, the 1200 × 630 JPEG product card (`public/og-image.jpg`) and the icon set. The root layout links
+`favicon.ico` (16/32/48), `favicon.svg`, `apple-touch-icon.png` (180) and `site.webmanifest` (with `icon-512.png`) and sets `theme-color`,
+for every page including the export. Each hosted product page (`/`, `/privacy`, `/demo`) sets a canonical URL and Open Graph plus X tags with
+the product card through `hostedPageMetadata`; a hosted published story (`/s/<slug>`) uses `hostedStoryMetadata`, whose only image is the
+story's cover photo that the page already shows. `SiteFooter` prints "© 2026 BuildProven. All rights reserved." under every hosted page; the
+export swaps in `assets/static-site-footer.tsx`, which renders nothing, because the shareable site is the owner's own content.
+
+- **Realizes:** ARCH-SITE
+- **Code:** lib/site-meta.ts, components/SiteFooter.tsx, assets/static-site-footer.tsx
 
 ### DES-SITE-HOME Home page of the shareable site
 
@@ -338,8 +353,9 @@ any refusal throws before the write. `previewDraft` reads the draft through `rea
 `buildContactSheet` in a temporary directory, and returns the JPEG sheets as MCP image content. It checks every photo but builds at most
 `maxPreviewSheets` (8) sheets, about 12,800 image tokens, so a preview stays under claude.ai's 20 images per message and Claude Code's
 25,000-token MCP output limit; when photos are left out it adds `omittedPhotos` (their count; they end `photoIds`). `publishSite` revalidates the draft
-(`validateDraft`, writes nothing), sets it published, builds `out/` (`runStaticExport` by default), and calls `deployAfterPrivacyScan`
-with an optional hosting step (none by default: `out/` is the shareable site). Any later failure, a scan finding included, restores the
+(`validateDraft`, writes nothing), sets it published, builds `out/` and its shareable copy `out/site/` (`runStaticExport` by default), and calls
+`deployAfterPrivacyScan` on `out/site/` (the folder `scripts/deploy.ts` deploys; Studio and the demo stay out of it) with an optional
+hosting step (none by default: `out/site/` is the shareable site), and returns that path. Any later failure, a scan finding included, restores the
 original manifest, re-syncs the published assets, and rebuilds `out/` before the error is returned. `publish_site` passes the call's
 `_meta.progressToken` and `ctx.mcpReq.notify` to `publishSite`, which sends `notifications/progress` (progress 0, 1, and 2,
 total 3, messages from `publishStages`) before the export, the privacy scan, and the deploy step; the deploy notification is sent from inside the
@@ -587,10 +603,11 @@ creates its story through `/api/stories`, and uploads on the `/stories/<id>` pag
 
 `release-git.ts` asserts a clean, up-to-date `main`. `release-open-pr.ts` bumps the version in `package.json`, `manifest.json` and
 `.claude-plugin/plugin.json` on a `chore/release-vX.Y.Z` branch and opens a pull request; it checks each manifest's top-level version first. `release-tag.ts` tags the merged `main` commit and pushes the tag, which triggers the trusted-publishing workflow.
-`release-preflight.ts` checks prerequisites. No script holds an npm token.
+`release-changelog.ts` holds the CHANGELOG check the release runs before it bumps: the first `## ` entry must start with a version that is not
+older than the next version, the same rule as the CHANGELOG test. `release-preflight.ts` checks prerequisites. No script holds an npm token.
 
 - **Realizes:** ARCH-RELEASE
-- **Code:** scripts/release-git.ts, scripts/release-open-pr.ts, scripts/release-preflight.ts, scripts/release-tag.ts
+- **Code:** scripts/release-changelog.ts, scripts/release-git.ts, scripts/release-open-pr.ts, scripts/release-preflight.ts, scripts/release-tag.ts
 
 ### DES-QA-TRACE Traceability checker
 
