@@ -247,6 +247,32 @@ A server-backed creator (anonymous private drafts, direct private uploads, durab
 tested, but it is not offered in v1: running it means operating paid services for other people. You do not need it. If you want to run it yourself,
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) has the steps and [`docs/decisions/ADR-web-story-creator.md`](docs/decisions/ADR-web-story-creator.md) the design.
 
+## Hosted MCP server (the Claude plugin's backend)
+
+The Claude plugin talks to a hosted MCP endpoint at `/api/mcp`. Only the owner can sign in to it. To run your own, set it up in this order
+(the full Vercel steps are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)):
+
+1. **Apply the migrations.** [`db/migrations/0006_oauth_grants.sql`](db/migrations/0006_oauth_grants.sql) stores spent OAuth codes and refresh tokens.
+   [`db/migrations/0007_mcp_owner_bindings.sql`](db/migrations/0007_mcp_owner_bindings.sql) binds the owner's sign-in to their owner session.
+   A production Vercel build applies pending files by itself (`pnpm migrate`); apply them by hand to any preview database.
+2. **Create a GitHub OAuth app** (GitHub → Settings → Developer settings → OAuth Apps). Set its callback URL to
+   `https://<your-origin>/oauth/github/callback`. Copy its client ID and generate a client secret.
+3. **Generate an ES256 signing key**: a private JWK (JSON) that signs access tokens.
+4. **Set the variables** in Vercel (never commit values; `.env.example` lists them):
+
+| Variable                                                                     | Value                                                                                          |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `WANDERPAGE_OAUTH_ISSUER`                                                    | This deployment's origin, an `https://` URL.                                                   |
+| `WANDERPAGE_OAUTH_JWKS_URL`                                                  | `<issuer>/oauth/jwks`.                                                                         |
+| `WANDERPAGE_OAUTH_SIGNING_KEY`                                               | The ES256 private JWK from step 3.                                                             |
+| `WANDERPAGE_GITHUB_OAUTH_CLIENT_ID`, `WANDERPAGE_GITHUB_OAUTH_CLIENT_SECRET` | From the GitHub OAuth app in step 2.                                                           |
+| `OWNER_GITHUB_LOGIN`, `WANDERPAGE_OWNER_SUBJECT`                             | Your GitHub login, in both. Only this login gets a token.                                      |
+| `USAGE_TOKEN`                                                                | Optional. Bearer token for `GET /api/usage` (tool-call counts per day); unset, it answers 401. |
+
+`WANDERPAGE_MCP_SESSION_KEY` is not a setting: no code reads it, so you do not set it. The owner session comes from the
+`WANDERPAGE_SESSION_PEPPER` that the hosted service already needs. A missing or invalid setting makes the OAuth and MCP routes answer an error that
+names the variable and never its value.
+
 ## How it is built and verified
 
 Wanderpage is specified and verified as a V-model, and a script keeps the layers honest:
