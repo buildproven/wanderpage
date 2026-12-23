@@ -1,5 +1,6 @@
 // @design DES-WEB-MCP
 // Production wiring of the hosted MCP entry (BUI-2099): Neon owner sessions and bindings, the hosted StoryService, and the token check.
+// BUI-2377: tool-call counts in Neon `mcp_tool_usage`.
 import { createHmac } from "node:crypto";
 import { boundedNeon, NeonDownloadLinkStore, NeonStoryRepository, NeonUploadLinkStore } from "@/lib/web/neon-repository";
 import { getStoryService } from "@/lib/web/runtime";
@@ -8,6 +9,7 @@ import { downloadLinkKey, DownloadLinks } from "@/lib/web/download-link";
 import { uploadLinkKey, UploadLinks } from "@/lib/web/upload-link";
 import { configurationProblem, createHostedMcpHandler, type HostedDependencies } from "@/app/api/mcp/_hosted/http";
 import { HostedOwnerSessions, PostgresOwnerBindingStore } from "@/app/api/mcp/_hosted/owner-sessions";
+import { NeonToolUsageStore, toolUsage, USAGE_QUERY_TIMEOUT_MS } from "@/app/api/mcp/_hosted/usage";
 
 const required = ["DATABASE_URL", "WANDERPAGE_SESSION_PEPPER"] as const;
 
@@ -41,6 +43,8 @@ export function hostedDependencies(env: Readonly<Record<string, string | undefin
     }),
     uploadLinks: new UploadLinks({ store: new NeonUploadLinkStore(sql), key: uploadLinkKey(pepper) }),
     downloadLinks: new DownloadLinks({ store: new NeonDownloadLinkStore(sql), key: downloadLinkKey(pepper) }),
+    // BUI-2377: its own short deadline, so a slow counter adds at most USAGE_QUERY_TIMEOUT_MS to a tool call.
+    usage: toolUsage(new NeonToolUsageStore(boundedNeon(url, USAGE_QUERY_TIMEOUT_MS))),
   };
 }
 
