@@ -594,6 +594,18 @@ require explicit consent before a spending run.
 
 - **Needs:** SN-10, SN-11
 
+### REQ-WEB-12 Admit only allowed signed-in subjects to the hosted tools
+
+In every signup mode, the hosted MCP endpoint (`/api/mcp`) shall answer a request with no token or an invalid token with a 401 whose
+`WWW-Authenticate` header names the protected-resource metadata, and a missing issuer or signing-key setting or an unknown
+`WANDERPAGE_SIGNUP` value with a 503 that names the problem; it shall bind each admitted subject to its own private owner session, and no
+hosted tool shall read or change a story that session does not own. When `WANDERPAGE_SIGNUP` is unset or `owner`, it shall admit only the
+configured owner subject, answer a valid token for any other subject with a 403 before any owner session is bound, and answer a missing
+`WANDERPAGE_OWNER_SUBJECT` with a 503 that names it. When `WANDERPAGE_SIGNUP` is `open`, it shall admit a valid token for any subject that
+names one, without needing `WANDERPAGE_OWNER_SUBJECT`, and answer a valid token that names no subject with a 401.
+
+- **Needs:** SN-09, SN-10, SN-05
+
 ### REQ-REL-01 Pin dependency ranges and avoid known vulnerabilities
 
 The package shall declare no `latest` dependency range, shall ship only an allowlist of files, and shall pass a high-severity production

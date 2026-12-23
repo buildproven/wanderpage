@@ -584,7 +584,7 @@ the tool call returns its own result, and the first failure of a process logs on
 { ok, error } } } }` for today (UTC) and the 29 days before it, `no-store`; no or another token, or no `USAGE_TOKEN` set, is a 401, and a
 missing `DATABASE_URL` after the token check is a 503 naming it.
 
-- **Realizes:** ARCH-WEB-STORY
+- **Realizes:** ARCH-WEB-MCP
 - **Code:** app/api/mcp/route.ts, app/api/mcp/_hosted/http.ts, app/api/mcp/_hosted/oauth.ts, app/api/mcp/_hosted/owner-sessions.ts, app/api/mcp/_hosted/runtime.ts, app/api/mcp/_hosted/server.ts, app/api/mcp/_hosted/skill.ts, app/api/mcp/_hosted/tool-door.ts, app/api/mcp/_hosted/usage.ts, app/api/usage/route.ts, lib/web/upload-link.ts, app/api/mcp/_hosted/upload-page.ts, app/upload/[token]/route.ts, app/api/mcp/_hosted/link-page.ts, lib/web/download-link.ts, lib/web/page-archive.ts, app/api/mcp/_hosted/download-page.ts, app/download/[token]/route.ts, app/oauth/authorize/route.ts, app/oauth/github/callback/route.ts, app/oauth/jwks/route.ts, app/oauth/register/route.ts, app/oauth/token/route.ts
 
 ### DES-WEB-PREVIEW Preview acceptance policy
