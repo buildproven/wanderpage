@@ -70,6 +70,7 @@ WANDERPAGE_DAILY_GENERATION_LIMIT
 CRON_SECRET
 WANDERPAGE_OPERATOR_SECRET
 USAGE_TOKEN
+WANDERPAGE_LEGACY_SUBJECTS
 ```
 
 Production also accepts `DATABASE_URL`, but set `DATABASE_URL_UNPOOLED` when
@@ -94,6 +95,22 @@ name, ok and error counts; no user data) from the `mcp_tool_usage` table
 random value, separate per environment. Unset, `/api/usage` answers 401 to
 every request; tool calls are counted either way. Read the counts with
 `curl -H "Authorization: Bearer $USAGE_TOKEN" https://<host>/api/usage`.
+
+`WANDERPAGE_LEGACY_SUBJECTS` (open signup only, BUI-2456): with
+`WANDERPAGE_SIGNUP=open`, `@buildproven/mcp-oauth` 0.3.0 signs tokens with
+`github:<id>` (the immutable GitHub user id) and refuses grants that name a
+login. `mcp_owner_bindings` rows and the session secrets derived from them are
+keyed by the subject string, and the table holds only a keyed hash, so a
+migration cannot rewrite them. List each account that signed in before the
+switch as `github:<id>=<login>`, comma-separated, where `<login>` is the
+subject it was bound under (the lower-case login; for the owner, the
+`WANDERPAGE_OWNER_SUBJECT` value), for example
+`github:583231=owner-login`. That account then keeps its session and stories.
+An account not listed starts a new session; its old stories stay with the old
+session until retention purges them. Find an id with
+`curl https://api.github.com/users/<login>` (field `id`). Set the variable
+before the first sign-in with `github:<id>`; an entry with any other key is
+ignored. It does nothing in owner mode.
 
 ## Safe activation sequence
 

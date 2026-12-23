@@ -517,7 +517,9 @@ the stdio entry (`mcp/server.ts`) is unchanged. Every request first passes `auth
 tool call, `HostedOwnerSessions` creates an owner session (kind `owner`) with the current consent versions and binds it in `mcp_owner_bindings`
 (a keyed hash of the subject and the session id, insert-if-absent or compare-and-set, so concurrent first calls share one session). The
 session secret is an HMAC of the owner-session key (`mcpSessionKey`: an HMAC of `WANDERPAGE_SESSION_PEPPER` under its own label, so no
-extra secret), the subject and the session id: never stored or sent.
+extra secret), the subject and the session id: never stored or sent. Open signup (mcp-oauth 0.3.0) names subjects `github:<id>`; both the
+binding and the secret depend on the subject string, so `WANDERPAGE_LEGACY_SUBJECTS` (`github:<id>=<login>,...`) maps an id to the login its
+session was bound under (BUI-2456), and `servedSubject` in `http.ts` passes that login on; an unlisted id gets a new session.
 Later calls reuse the session while StoryService accepts it and bind a new one after retention expires, revokes or purges it.
 `list_stories` and `get_story` read through `StoryService.listOwnedStories` and `getOwnedStory` and return only id, title, status, photo
 count, publish state, public path, dates and version; a server built for another subject refuses every tool. The write tools (BUI-2100)

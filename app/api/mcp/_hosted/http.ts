@@ -1,7 +1,8 @@
 // @design DES-WEB-MCP
 // Hosted MCP entry over Streamable HTTP (BUI-2099). Every request passes the bearer-token check of @buildproven/mcp-oauth first: no or
 // an invalid token is a 401 whose WWW-Authenticate header points at /.well-known/oauth-protected-resource, and another subject is a 403.
-// With `WANDERPAGE_SIGNUP=open` (BUI-2215) every valid token's subject is served, each with its own owner session.
+// With `WANDERPAGE_SIGNUP=open` (BUI-2215) every valid token's subject is served, each with its own owner session. BUI-2456: open-mode
+// subjects are `github:<id>`; `WANDERPAGE_LEGACY_SUBJECTS` maps an id to the login its owner session was bound under.
 // BUI-2338: each request ends within `MCP_REQUEST_BUDGET_MS` (the token check within `JWKS_BUDGET_MS`), with an error that names what
 // did not answer, and logs one line with its JSON-RPC method, status and duration.
 import { authorizeMcpRequest, resourceUrls, signupMode, type AuthorizeConfig, type SignupMode } from "@buildproven/mcp-oauth";
@@ -132,7 +133,7 @@ export function createHostedMcpHandler(options: HostedMcpOptions) {
     const handler: McpHttpHandler = createMcpHandler(({ authInfo }) =>
       createHostedServer({
         ...dependencies,
-        subject: servedSubject(subjectOf(authInfo), signup, ownerSubject),
+        subject: servedSubject(subjectOf(authInfo), signup, ownerSubject, legacySubjects(settings[`${hostedPrefix}_LEGACY_SUBJECTS`])),
         ownerSubject,
         signup,
         publicOrigin: new URL(request.url).origin,
@@ -313,13 +314,34 @@ function subjectOf(authInfo: AuthInfo | undefined) {
 }
 
 /**
- * The subject whose owner session serves the request. An open-mode token names the GitHub login in lower case, while an owner-mode
- * token names `OWNER_GITHUB_LOGIN` as configured; so in open mode the owner's login maps back to `WANDERPAGE_OWNER_SUBJECT`, and the
- * owner keeps the session and stories bound before signup opened.
+ * The subject whose owner session serves the request. mcp-oauth 0.3.0 signs an open-mode token with `github:<id>` and refuses a login
+ * subject, but `mcp_owner_bindings` rows and the session secrets derived from them (`HostedOwnerSessions`) are keyed by the subject
+ * string, so a `github:<id>` token would start a fresh session and orphan the stories bound under the login (BUI-2456). An open-mode
+ * `github:<id>` listed in `WANDERPAGE_LEGACY_SUBJECTS` is served as the login it was bound under. An owner-mode token names
+ * `OWNER_GITHUB_LOGIN` as configured, and the owner's login in any case still maps back to `WANDERPAGE_OWNER_SUBJECT`.
  */
-function servedSubject(subject: string | undefined, signup: SignupMode, ownerSubject: string) {
-  if (signup === "open" && subject && ownerSubject && subject.toLowerCase() === ownerSubject.toLowerCase()) return ownerSubject;
+function servedSubject(subject: string | undefined, signup: SignupMode, ownerSubject: string, legacy: ReadonlyMap<string, string>) {
+  if (signup !== "open" || !subject) return subject;
+  const bound = legacy.get(subject);
+  if (bound) return bound;
+  if (ownerSubject && subject.toLowerCase() === ownerSubject.toLowerCase()) return ownerSubject;
   return subject;
+}
+
+const legacyEntry = /^(github:[1-9][0-9]*)\s*=\s*(\S+)$/;
+
+/**
+ * Reads `WANDERPAGE_LEGACY_SUBJECTS`: comma-separated `github:<id>=<login>` entries, each naming the subject a GitHub account was
+ * bound under before open mode moved to `github:<id>`. An entry with any other key (a login, a malformed id) or an empty value is
+ * ignored, so the setting can only ever map an id subject.
+ */
+function legacySubjects(value: string | undefined) {
+  const entries = new Map<string, string>();
+  for (const part of (value ?? "").split(",")) {
+    const found = legacyEntry.exec(part.trim());
+    if (found) entries.set(found[1]!, found[2]!);
+  }
+  return entries;
 }
 
 /** RFC 9728 metadata: the MCP URL of this deployment and the authorization server that signs its owner in. */
