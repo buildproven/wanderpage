@@ -4,6 +4,7 @@
 // arguments lists them all, and with a tool name checks the arguments against that tool's current schema on the server and returns the
 // tool's own result. Its own schema never changes. It never runs itself or `delete_story`.
 // BUI-2377: given a `ToolUsage`, `recordTools` also counts every call a tool's handler finishes, by tool name and outcome only.
+// BUI-2760: a `run_tool` call counts once, under the tool it ran; only a call that runs no tool counts under `run_tool`.
 import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { ToolUsage } from "@/app/api/mcp/_hosted/usage";
@@ -41,16 +42,20 @@ function counted(name: string, handler: Handler, usage: ToolUsage | undefined): 
   };
 }
 
+/** The counter each registry's door uses for the calls that run no tool. */
+const registryUsage = new WeakMap<ToolRegistry, ToolUsage>();
+
 /**
  * Record every tool the server registers from now on; call before the first registerTool. With `usage`, every tool call the handler
- * finishes is counted, directly or through run_tool (a run_tool call then counts both run_tool and the tool it ran). A call whose
- * arguments the SDK refuses before the handler runs is not counted.
+ * finishes is counted under that tool, directly or through run_tool (which counts only the tool it ran; see `registerToolDoor`). A call
+ * whose arguments the SDK refuses before the handler runs is not counted.
  */
 export function recordTools(server: McpServer, usage?: ToolUsage): ToolRegistry {
   const registry: ToolRegistry = new Map();
   const original = server.registerTool.bind(server) as (name: string, config: ToolConfig, handler: Handler) => unknown;
   const recording = (name: string, config: ToolConfig, handler: Handler): unknown => {
-    const run = counted(name, handler, usage);
+    // run_tool counts itself (registerToolDoor): wrapping it here would add a second count to every call it forwards.
+    const run = name === "run_tool" ? handler : counted(name, handler, usage);
     registry.set(name, {
       name,
       description: config.description ?? "",
@@ -60,6 +65,7 @@ export function recordTools(server: McpServer, usage?: ToolUsage): ToolRegistry 
     return original(name, config, run);
   };
   Object.assign(server, { registerTool: recording });
+  if (usage) registryUsage.set(registry, usage);
   return registry;
 }
 
@@ -88,7 +94,12 @@ const runToolInput = z.strictObject({
 
 const refused = (text: string) => ({ isError: true as const, content: [{ type: "text" as const, text }] });
 
+/**
+ * Register `run_tool`. A call that runs a tool counts once, under that tool: its registered handler counts the outcome, and arguments
+ * that fail the tool's schema count as that tool's `error`. A call that lists the tools or is refused counts under `run_tool`.
+ */
 export function registerToolDoor(server: McpServer, registry: ToolRegistry) {
+  const usage = registryUsage.get(registry);
   server.registerTool(
     "run_tool",
     {
@@ -100,16 +111,20 @@ export function registerToolDoor(server: McpServer, registry: ToolRegistry) {
     async ({ tool, arguments: args }, extra): Promise<CallToolResult> => {
       if (tool === undefined) {
         const tools = toolCatalog(registry).filter(entry => entry.name !== "delete_story");
+        await usage?.record("run_tool", "ok");
         return { content: [{ type: "text" as const, text: JSON.stringify({ tools }, null, 2) }], structuredContent: { tools } };
       }
       const entry = registry.get(tool);
       if (entry === undefined || doorExcluded.has(tool)) {
         const names = [...registry.keys()].filter(name => !doorExcluded.has(name)).sort();
+        await usage?.record("run_tool", "error");
         return refused(`No tool named "${tool}" can be run here; the tools are: ${names.join(", ")}.`);
       }
       const parsed = entry.inputSchema.safeParse(args ?? {});
-      if (!parsed.success)
+      if (!parsed.success) {
+        await usage?.record(tool, "error");
         return refused(parsed.error.issues.map(issue => `arguments.${issue.path.map(String).join(".")}: ${issue.message}`).join("; "));
+      }
       return (await entry.handler(parsed.data as Record<string, unknown>, extra)) as CallToolResult;
     }
   );
