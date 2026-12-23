@@ -140,7 +140,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 /**
  * `GET /api/usage`: the last 30 days of counts for the bearer of `USAGE_TOKEN`. No or another token, or no `USAGE_TOKEN` set, is a 401;
- * a missing store setting is the 503 `store` returns.
+ * a missing store setting is the 503 `store` returns, and a failed query is a 503 `store_unavailable` (BUI-2760).
  */
 export function createUsageHandler(options: {
   env?: () => Env;
@@ -160,7 +160,13 @@ export function createUsageHandler(options: {
       );
     const store = options.store(settings);
     if (store instanceof Response) return store;
-    return Response.json(await usageReport(store, now()), { headers: { "cache-control": "no-store" } });
+    try {
+      return Response.json(await usageReport(store, now()), { headers: { "cache-control": "no-store" } });
+    } catch (error) {
+      // The message can name the database host, so it goes to the log and never into the answer.
+      console.error(`GET /api/usage: the counts query failed: ${error instanceof Error ? error.message : String(error)}`);
+      return Response.json({ error: "store_unavailable" }, { status: 503, headers: { "cache-control": "no-store" } });
+    }
   };
 }
 

@@ -576,13 +576,15 @@ embedded text differs from `SKILL.md`, so the plugin marketplace copy and the se
 Tool-call counts (BUI-2377, `app/api/mcp/_hosted/usage.ts`) show whether people use the tools. Given a `ToolUsage`, `recordTools` wraps
 each registered handler: when it returns, the call counts as `error` for an `isError` result and `ok` otherwise; when it throws, as
 `error`. One upsert adds 1 to the `mcp_tool_usage` row (migration 0011: UTC `day`, registered `tool` name, `outcome` CHECK ok/error,
-`count`; PRIMARY KEY (day, tool, outcome)), so it holds no subject, story, argument or result. A call through `run_tool` counts both
-`run_tool` and the tool it ran; a call whose arguments the SDK refuses before the handler runs is not counted. The count is awaited, so a
+`count`; PRIMARY KEY (day, tool, outcome)), so it holds no subject, story, argument or result. A call through `run_tool` counts once (BUI-2760),
+under the tool it ran (`error` too when its arguments fail that tool's schema); only a `run_tool` call that lists the tools or is refused
+counts under `run_tool`. A call whose arguments the SDK refuses before the handler runs is not counted. The count is awaited, so a
 serverless function does not stop before the write, on its own Neon deadline (`USAGE_QUERY_TIMEOUT_MS`, 1 s). A failed count is dropped:
 the tool call returns its own result, and the first failure of a process logs one `mcp_tool_usage_failed` line. `GET /api/usage`
 (`app/api/usage/route.ts`) answers the bearer of `USAGE_TOKEN` (compared in constant time) with `{ from, to, days: { <day>: { <tool>:
 { ok, error } } } }` for today (UTC) and the 29 days before it, `no-store`; no or another token, or no `USAGE_TOKEN` set, is a 401, and a
-missing `DATABASE_URL` after the token check is a 503 naming it.
+missing `DATABASE_URL` after the token check is a 503 naming it. A failed counts query (BUI-2760) is a 503 `{"error":"store_unavailable"}`,
+`no-store`; the error message goes to `console.error` once and never into the answer, so a database URL cannot leak.
 
 - **Realizes:** ARCH-WEB-MCP
 - **Code:** app/api/mcp/route.ts, app/api/mcp/_hosted/http.ts, app/api/mcp/_hosted/oauth.ts, app/api/mcp/_hosted/owner-sessions.ts, app/api/mcp/_hosted/runtime.ts, app/api/mcp/_hosted/server.ts, app/api/mcp/_hosted/skill.ts, app/api/mcp/_hosted/tool-door.ts, app/api/mcp/_hosted/usage.ts, app/api/usage/route.ts, lib/web/upload-link.ts, app/api/mcp/_hosted/upload-page.ts, app/upload/[token]/route.ts, app/api/mcp/_hosted/link-page.ts, lib/web/download-link.ts, lib/web/page-archive.ts, app/api/mcp/_hosted/download-page.ts, app/download/[token]/route.ts, app/oauth/authorize/route.ts, app/oauth/github/callback/route.ts, app/oauth/jwks/route.ts, app/oauth/register/route.ts, app/oauth/token/route.ts
