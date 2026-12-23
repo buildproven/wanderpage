@@ -260,7 +260,10 @@ export default function Landing({ signup = "owner" }: { signup?: SignupMode }) {
         <span className="product-wordmark">
           Wanderpage <small>Field edition / 01</small>
         </span>
-        <p>Private by default. Shared by choice.</p>
+        <p>
+          Private by default. Shared by choice.{" "}
+          <a href="https://buildproven.ai/subscribe?utm_source=wanderpage&utm_medium=site">Get updates by email</a>
+        </p>
         <Link href="/demo">View demo ↗</Link>
       </footer>
     </main>
