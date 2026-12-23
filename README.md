@@ -197,7 +197,7 @@ Tools: `inspect_photos` (photo count, GPS and dates found), `create_draft` (fold
 `maxPhotos`; the draft stays private and the result states how many photos were selected, which is never fewer than 18 unless the folder
 has fewer), `get_draft` (manifest and why each photo was selected), `list_drafts`, `edit_draft` (remove photos, set the hero, retitle, or
 change captions of an unpublished draft, with the same checks as Studio), `preview_draft` (contact-sheet images of the selected photos,
-built from the web images), and `publish_site` (publishes the draft, rebuilds `out/`, runs the privacy scan on the shareable site `out/site/`, and returns that path; any finding is returned as
+built from the web images; at most 8 sheets a call, and `page` returns the rest), and `publish_site` (publishes the draft, rebuilds `out/`, runs the privacy scan on the shareable site `out/site/`, and returns that path; any finding is returned as
 an error, nothing is deployed, and the draft keeps the published state it had before the call). `create_draft` with `people: "exclude"`
 needs `OPENAI_API_KEY` in the server's environment. Keep `--silent`: standard output carries only MCP messages, and without it some pnpm versions print a `> wanderpage mcp` banner there that the client cannot parse.
 

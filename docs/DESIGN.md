@@ -287,7 +287,7 @@ seeded from `.env.example`. A missing API key is announced as a basic edit. `pri
 browser, and listen on 127.0.0.1; the double-click macOS launcher needs only Node.
 
 - **Realizes:** ARCH-CLI
-- **Code:** bin/wanderpage.js, bin/local-edition.js, bin/local-edition.d.ts, scripts/private.ts, scripts/studio.ts
+- **Code:** bin/wanderpage.js, bin/local-edition.js, bin/local-edition.d.ts, lib/launched-directly.ts, scripts/private.ts, scripts/studio.ts
 
 ### DES-CLI-INSTALL One-line installers
 
@@ -352,15 +352,23 @@ any refusal throws before the write. `previewDraft` reads the draft through `rea
 `.trip-assets/<slug>/<id>-medium.webp` (through `assertPrivatePath`: no symlinks, no escape), tiles 16 photos per sheet with
 `buildContactSheet` in a temporary directory, and returns the JPEG sheets as MCP image content. It checks every photo but builds at most
 `maxPreviewSheets` (8) sheets, about 12,800 image tokens, so a preview stays under claude.ai's 20 images per message and Claude Code's
-25,000-token MCP output limit; when photos are left out it adds `omittedPhotos` (their count; they end `photoIds`). `publishSite` revalidates the draft
+25,000-token MCP output limit; when photos follow that page it adds `omittedPhotos` (their count; they end `photoIds`) and `nextPage`, and the
+tool's optional `page` argument returns them. `publishSite` revalidates the draft
 (`validateDraft`, writes nothing), sets it published, builds `out/` and its shareable copy `out/site/` (`runStaticExport` by default), and calls
 `deployAfterPrivacyScan` on `out/site/` (the folder `scripts/deploy.ts` deploys; Studio and the demo stay out of it) with an optional
 hosting step (none by default: `out/site/` is the shareable site), and returns that path. Any later failure, a scan finding included, restores the
 original manifest, re-syncs the published assets, and rebuilds `out/` before the error is returned. `publish_site` passes the call's
 `_meta.progressToken` and `ctx.mcpReq.notify` to `publishSite`, which sends `notifications/progress` (progress 0, 1, and 2,
 total 3, messages from `publishStages`) before the export, the privacy scan, and the deploy step; the deploy notification is sent from inside the
-scan-gated deploy callback, so a failed scan sends none. Without a token it sends nothing. A notification that cannot be sent fails the
-publish and triggers the same rollback.
+scan-gated deploy callback, so a failed scan sends none. Without a token it sends nothing. A stage notification that cannot be sent fails the
+publish and triggers the same rollback. While the export, the deploy, or the rollback's rebuild runs, a heartbeat repeats every
+`publishHeartbeatMs` (10 s) with a rising fractional progress; a heartbeat that cannot be sent is dropped, so it never stops a rollback.
+
+**Publish time (BUI-2518).** The real static export of this repository (demo story only) took under 8 s on an Apple silicon Mac on
+2026-12-23, against the MCP client SDK's default 60 s tool-call timeout; measure it again with
+`WANDERPAGE_MEASURE_PUBLISH=1 pnpm vitest run tests/mcp/publish-timeout.test.ts`. A larger site takes longer. The heartbeat keeps a client
+that resets its timeout on progress waiting. Whether Claude Desktop does so is not confirmed, so the known limit for such a client is one
+timeout window for the whole call.
 
 - **Realizes:** ARCH-MCP
 - **Code:** lib/automation/publish-tools.ts

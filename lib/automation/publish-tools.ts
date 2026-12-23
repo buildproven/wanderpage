@@ -77,11 +77,18 @@ export function editDraft(root: string, slug: string, changes: DraftChanges) {
 
 /**
  * Contact sheets (JPEG, base64) of the draft's photos in story order, tiled from the published medium WebP files, never the originals.
- * Every photo is checked, but at most `maxPreviewSheets` sheets are built; when photos are left out, `omittedPhotos` gives their count
- * (they are the last ones in `photoIds`).
+ * Every photo is checked, but one `page` (from 1) holds at most `maxPreviewSheets` sheets. When photos follow this page, `omittedPhotos` gives
+ * their count (they are the last ones in `photoIds`) and `nextPage` the page that starts with them.
  */
-export async function previewDraft(root: string, slug: string) {
-  const manifest = await readDraft(root, slug);
+export async function previewDraft(root: string, slug: string, page = 1) {
+  const manifest = await readDraft(root, slug),
+    perPage = maxPreviewSheets * photosPerSheet,
+    pages = Math.max(1, Math.ceil(manifest.photos.length / perPage));
+  if (!Number.isInteger(page) || page < 1 || page > pages)
+    throw new LocalCommandError(
+      "INVALID_ARGUMENT",
+      `Draft ${slug} has ${pages} preview page${pages === 1 ? "" : "s"}; there is no page ${page}.`
+    );
   const tiles = await Promise.all(
     manifest.photos.map(async photo => {
       const name = basename(photo.srcMedium);
@@ -93,19 +100,19 @@ export async function previewDraft(root: string, slug: string) {
   const directory = await mkdtemp(join(tmpdir(), "wanderpage-preview-"));
   try {
     const sheets: string[] = [],
-      shown = tiles.slice(0, maxPreviewSheets * photosPerSheet);
+      shown = tiles.slice((page - 1) * perPage, page * perPage);
     for (let start = 0; start < shown.length; start += photosPerSheet) {
       const sheet = await buildContactSheet(shown.slice(start, start + photosPerSheet), join(directory, `sheet-${sheets.length + 1}.jpg`));
       sheets.push((await readFile(sheet)).toString("base64"));
     }
-    const omitted = tiles.length - shown.length;
+    const omitted = tiles.length - (page - 1) * perPage - shown.length;
     return {
       slug,
       title: manifest.title,
       heroPhotoId: manifest.heroPhotoId,
       photoIds: tiles.map(tile => tile.id),
       sheets,
-      ...(omitted ? { omittedPhotos: omitted } : {}),
+      ...(omitted ? { omittedPhotos: omitted, nextPage: page + 1 } : {}),
     };
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -117,7 +124,15 @@ export type PublishOptions = {
   buildSite?: (root: string) => Promise<void>;
   /** Hosting step for `out/site`, run only after the privacy scan passes. None by default: `out/site/` is the shareable site. */
   deploy?: (outputPath: string) => Promise<void>;
+  /** Time between progress notifications while a build or the deploy runs; `publishHeartbeatMs` by default. */
+  heartbeatMs?: number;
 };
+
+/**
+ * Well inside the MCP client SDK's default 60 s tool-call timeout, so a client that resets its timeout on progress keeps waiting through a
+ * long build.
+ */
+export const publishHeartbeatMs = 10_000;
 
 /** The per-call MCP context `publishSite` reports progress through: the client's progress token and the request's notifier. */
 export type PublishProgress = {
@@ -140,21 +155,42 @@ export const publishStages = [
  * Publishes a draft, rebuilds the static site, and scans the shareable site `out/site` (no Studio or demo page, the folder
  * scripts/deploy.ts deploys) through the privacy-gated deploy path. On any failure the draft goes back
  * to its previous state and the site is rebuilt without it, so a site that fails the scan is never deployed. When the caller gives a
- * progress token, a progress notification announces each stage (export, privacy scan, deploy); a notification that cannot be sent fails
- * the publish like any other step.
+ * progress token, a progress notification announces each stage (export, privacy scan, deploy); one that cannot be sent fails the publish
+ * like any other step. While the export, the deploy or the rollback's rebuild runs, a heartbeat repeats every `heartbeatMs`; the
+ * progress value always rises, as MCP requires.
  */
 export function publishSite(
   root: string,
   slug: string,
-  { buildSite = runStaticExport, deploy = async () => undefined }: PublishOptions = {},
+  { buildSite = runStaticExport, deploy = async () => undefined, heartbeatMs = publishHeartbeatMs }: PublishOptions = {},
   progress?: PublishProgress
 ) {
-  const stage = async (index: number) => {
+  let current = 0,
+    beats = 0;
+  const send = async (value: number, text: string) => {
     if (progress?.progressToken === undefined) return;
     await progress.notify({
       method: "notifications/progress",
-      params: { progressToken: progress.progressToken, progress: index, total: publishStages.length, message: publishStages[index]! },
+      params: { progressToken: progress.progressToken, progress: value, total: publishStages.length, message: text },
     });
+  };
+  const stage = async (index: number) => {
+    current = index;
+    beats = 0;
+    await send(index, publishStages[index]!);
+  };
+  /** Runs `work` with a heartbeat. A lost heartbeat must not stop the work (a rollback least of all); the next stage reports a dead client. */
+  const beating = async (text: string, work: () => Promise<void>) => {
+    if (progress?.progressToken === undefined) return work();
+    const timer = setInterval(() => {
+      beats += 1;
+      void send(current + beats / (beats + 1), text).catch(() => undefined);
+    }, heartbeatMs);
+    try {
+      await work();
+    } finally {
+      clearInterval(timer);
+    }
   };
   return exclusive(async () => {
     const original = await readDraft(root, slug),
@@ -164,13 +200,13 @@ export function publishSite(
     try {
       const manifest = await setTripPublished(root, slug, true);
       await stage(0);
-      await buildSite(root);
+      await beating(publishStages[0], () => buildSite(root));
       await stage(1);
       const scan = await deployAfterPrivacyScan({
         outputPath,
         deploy: async () => {
           await stage(2);
-          await deploy(outputPath);
+          await beating(publishStages[2], () => deploy(outputPath));
         },
       });
       if (!scan.deployed) throw new PrivacyScanError(scan.findings);
@@ -185,7 +221,7 @@ export function publishSite(
         assetTreeDigest,
       };
     } catch (error) {
-      await restore(root, slug, original, buildSite, error);
+      await beating("Publish failed; restoring the draft and rebuilding out/", () => restore(root, slug, original, buildSite, error));
       throw error;
     }
   });
