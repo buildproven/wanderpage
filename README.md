@@ -252,9 +252,10 @@ tested, but it is not offered in v1: running it means operating paid services fo
 The Claude plugin talks to a hosted MCP endpoint at `/api/mcp`. Only the owner can sign in to it. To run your own, set it up in this order
 (the full Vercel steps are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)):
 
-1. **Apply the migrations.** [`db/migrations/0006_oauth_grants.sql`](db/migrations/0006_oauth_grants.sql) stores spent OAuth codes and refresh tokens.
-   [`db/migrations/0007_mcp_owner_bindings.sql`](db/migrations/0007_mcp_owner_bindings.sql) binds the owner's sign-in to their owner session.
-   A production Vercel build applies pending files by itself (`pnpm migrate`); apply them by hand to any preview database.
+1. **Apply the migrations.** Apply every pending file in [`db/migrations`](db/migrations), in numeric order: the hosted server needs all of
+   them. Two of them serve the sign-in: [`db/migrations/0006_oauth_grants.sql`](db/migrations/0006_oauth_grants.sql) stores spent OAuth codes
+   and refresh tokens, and [`db/migrations/0007_mcp_owner_bindings.sql`](db/migrations/0007_mcp_owner_bindings.sql) binds the owner's sign-in to
+   their owner session. A production Vercel build applies pending files by itself (`pnpm migrate`); apply them by hand to any preview database.
 2. **Create a GitHub OAuth app** (GitHub → Settings → Developer settings → OAuth Apps). Set its callback URL to
    `https://<your-origin>/oauth/github/callback`. Copy its client ID and generate a client secret.
 3. **Generate an ES256 signing key**: a private JWK (JSON) that signs access tokens.
