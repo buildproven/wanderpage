@@ -146,6 +146,15 @@ optimistic concurrency, retry failed runs, publish and unpublish.
 
 - **Satisfies:** REQ-WEB-01, REQ-WEB-02, REQ-WEB-04, REQ-WEB-06, REQ-WEB-09, REQ-MCP-9
 
+### ARCH-WEB-MCP Hosted MCP entry
+
+The `/api/mcp` Streamable HTTP endpoint that the Claude plugin connects to: OAuth bearer authorization that admits the one owner subject
+(or, with `WANDERPAGE_SIGNUP=open`, any signed-in subject), the sign-in routes (`/oauth/*`, `/.well-known/*`), the binding of each
+admitted subject to its own private owner session, the hosted tools that call `StoryService`, the one-time upload and download links, and
+per-day tool-call counts that hold no subject or story data.
+
+- **Satisfies:** REQ-WEB-12
+
 ### ARCH-WEB-STORE Hosted persistence
 
 `StoryRepository` interface with a Neon Postgres implementation (transactional claims, leases, tombstones, migrations in `db/`) and an
