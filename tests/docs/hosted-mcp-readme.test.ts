@@ -22,6 +22,12 @@ describe("README hosted MCP setup", () => {
     }
   });
 
+  it("tells the operator to apply every migration in numeric order, not only the two sign-in ones", () => {
+    expect(section.replace(/\s+/g, " ")).toMatch(
+      /apply every pending file in \[`db\/migrations`\]\(db\/migrations\) by hand, in number order/
+    );
+  });
+
   it("explains the GitHub OAuth app and its callback URL", () => {
     expect(section).toMatch(/GitHub OAuth app/i);
     expect(section).toContain("/oauth/github/callback");

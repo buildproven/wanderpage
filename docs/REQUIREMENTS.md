@@ -430,7 +430,8 @@ return a tool error and leave the draft unchanged.
 ### REQ-MCP-6 Preview a draft through MCP
 
 When `preview_draft` is called with a slug, the system shall return a contact-sheet image of the selected photos as an MCP image result,
-built with `buildContactSheet` from the published WebP files (never the originals).
+built with `buildContactSheet` from the published WebP files (never the originals). One call shall return at most 8 sheets; when photos follow,
+it shall say how many and name the next `page`, and a call with that `page` shall return them.
 
 - **Needs:** SN-09, SN-04
 
@@ -445,7 +446,8 @@ site `out/site/` (no Studio or demo page), and return the `out/site/` path and t
 
 When `publish_site` is called with a progress token, the system shall send an MCP progress notification, carrying that token, before
 each build stage (static export, privacy scan, deploy); it shall send no deploy notification when the scan finds anything, and none at
-all when the call carries no progress token.
+all when the call carries no progress token. While the export, the deploy, or the rebuild after a failed publish runs, it shall repeat a
+progress notification every 10 seconds.
 
 - **Needs:** SN-09
 

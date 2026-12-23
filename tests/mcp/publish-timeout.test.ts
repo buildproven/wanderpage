@@ -15,8 +15,8 @@ import { createPhotoFolder, createTempWorkspace, removeTempWorkspace, repoRoot }
  * Findings these tests keep true:
  * - The MCP client's default tool-call timeout is `DEFAULT_REQUEST_TIMEOUT_MSEC` (60 s). A client that sets `resetTimeoutOnProgress`
  *   starts the timeout again on each progress notification.
- * - `publish_site` sends its first notification before the export starts and the next one only after the export ends, so the export
- *   (the one long stage) runs inside a single timeout window. A progress-resetting client does not get more time for the export.
+ * - `publish_site` sends a notification before each stage and, while the export runs, a heartbeat every `publishHeartbeatMs` (10 s, BUI-2522).
+ *   A progress-resetting client gets more time for a long export only when its timeout is longer than the heartbeat.
  * - Whether Claude Desktop resets its own timeout on progress is not shown by these tests (they use the MCP client SDK, not Claude
  *   Desktop); check it in Claude Desktop itself.
  *

@@ -1,11 +1,10 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { existsSync, realpathSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { createDraft, draftWithReasons } from "../lib/automation/draft-tools";
 import { drafts, inspectPhotos, workspace } from "../lib/automation/local";
-import { editDraft, previewDraft, publishSite, type PublishOptions } from "../lib/automation/publish-tools";
+import { editDraft, maxPreviewSheets, previewDraft, publishSite, type PublishOptions } from "../lib/automation/publish-tools";
+import { launchedDirectly } from "../lib/launched-directly";
 import type { RunDependencies } from "../lib/pipeline/run";
 
 export type ServerOptions = { root: string; dependencies?: Omit<RunDependencies, "root">; publishing?: PublishOptions };
@@ -22,6 +21,15 @@ const createInput = z.strictObject({
   maxPhotos: z.number().int().min(1).max(500).optional().describe("Upper bound; the selection never picks fewer than 18 photos"),
 });
 const getInput = z.strictObject({ slug });
+const previewInput = z.strictObject({
+  slug,
+  page: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe("Which page of contact sheets to return; 1 when omitted. Ask for `nextPage` to see more"),
+});
 const listInput = z.strictObject({});
 const photoId = z.string().min(1).describe("Photo id from the draft manifest");
 const editInput = z.strictObject({
@@ -52,9 +60,9 @@ async function guarded(task: () => Promise<object>) {
   }
 }
 
-async function preview(root: string, name: string) {
+async function preview(root: string, name: string, page?: number) {
   try {
-    const { sheets, ...summary } = await previewDraft(root, name);
+    const { sheets, ...summary } = await previewDraft(root, name, page);
     return {
       content: [
         { type: "text" as const, text: JSON.stringify({ ...summary, sheets: sheets.length }, null, 2) },
@@ -123,12 +131,11 @@ export function createServer({ root, dependencies, publishing }: ServerOptions) 
     "preview_draft",
     {
       title: "Preview a trip draft",
-      description:
-        "Return contact-sheet images (up to 16 photos each, in story order, labelled by photo id) built from the draft's published web images.",
-      inputSchema: getInput,
+      description: `Return contact-sheet images (up to 16 photos each, in story order, labelled by photo id) built from the draft's published web images. One call returns at most ${maxPreviewSheets} sheets; when photos are left, omittedPhotos counts them and nextPage is the page to ask for next.`,
+      inputSchema: previewInput,
       annotations: { readOnlyHint: true },
     },
-    ({ slug: name }) => preview(root, name)
+    ({ slug: name, page }) => preview(root, name, page)
   );
   server.registerTool(
     "publish_site",
@@ -152,12 +159,7 @@ export async function main() {
   serveStdio(() => createServer({ root }));
 }
 
-/** Node gives this module its real path, so the launch path must be resolved too, or a symlinked project starts nothing. */
-const launchPath = process.argv[1];
-const launchedDirectly =
-  launchPath !== undefined && existsSync(launchPath) && realpathSync(launchPath) === realpathSync(fileURLToPath(import.meta.url));
-
-if (launchedDirectly) {
+if (launchedDirectly(import.meta.url)) {
   main().catch(cause => {
     console.error(cause);
     process.exitCode = 1;

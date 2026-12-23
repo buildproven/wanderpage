@@ -1,6 +1,7 @@
 // @design DES-CLI-TRIP
 import { spawn } from "node:child_process";
 import { join } from "node:path";
+import { launchedDirectly } from "@/lib/launched-directly";
 import { PrivacyScanError, deployAfterPrivacyScan } from "@/lib/publishing/privacy";
 import { shareableSiteFolder } from "@/lib/static-output";
 
@@ -23,7 +24,7 @@ export async function deploy(outputPath = join("out", shareableSiteFolder), run:
   if (!result.deployed) throw new PrivacyScanError(result.findings);
   return result;
 }
-if (import.meta.url === new URL(process.argv[1] ?? "", `file://${process.cwd()}/`).href) {
+if (launchedDirectly(import.meta.url)) {
   try {
     await deploy();
   } catch (error) {

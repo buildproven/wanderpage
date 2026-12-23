@@ -1,8 +1,8 @@
 // @design DES-WEB-MIGRATE
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { Pool, type PoolClient } from "@neondatabase/serverless";
+import { launchedDirectly } from "../lib/launched-directly";
 
 export type MigrationStatement = {
   text: string;
@@ -198,7 +198,6 @@ export async function runMigrations(runtime: MigrationRuntime = {}): Promise<num
   }
 }
 
-const entryPoint = process.argv[1];
-if (entryPoint && import.meta.url === pathToFileURL(entryPoint).href) {
+if (launchedDirectly(import.meta.url)) {
   process.exitCode = await runMigrations();
 }
