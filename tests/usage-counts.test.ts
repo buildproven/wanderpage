@@ -133,16 +133,19 @@ describe("BUI-2377 R1: each finished hosted tool call adds 1 to its day, tool an
     expect(columns).toEqual(["day", "tool", "outcome", "count"]);
   });
 
-  it("BUI-2377 R1: a run_tool call counts run_tool and the tool it ran; a handler that throws counts as an error", async () => {
+  it("BUI-2377 R1: a run_tool call counts only the tool it ran; a handler that throws counts as an error", async () => {
     const store = new MemoryToolUsageStore(),
       { client, storyId } = await hosted(store);
     await call(client, "run_tool", { tool: "get_story", arguments: { storyId } });
-    expect(store.rows).toEqual(
-      expect.arrayContaining([
-        { day: "2026-12-12", tool: "get_story", outcome: "ok", count: 1 },
-        { day: "2026-12-12", tool: "run_tool", outcome: "ok", count: 1 },
-      ])
-    );
+    expect(store.rows).toEqual([{ day: "2026-12-12", tool: "get_story", outcome: "ok", count: 1 }]);
+    const badArguments = new MemoryToolUsageStore(),
+      bad = await hosted(badArguments);
+    expect((await call(bad.client, "run_tool", { tool: "get_story", arguments: { storyId: 7 } })).isError).toBe(true);
+    expect(badArguments.rows).toEqual([{ day: "2026-12-12", tool: "get_story", outcome: "error", count: 1 }]);
+    const listing = new MemoryToolUsageStore(),
+      listed = await hosted(listing);
+    expect((await call(listed.client, "run_tool", {})).isError).toBe(false);
+    expect(listing.rows).toEqual([{ day: "2026-12-12", tool: "run_tool", outcome: "ok", count: 1 }]);
     const server = new McpServer({ name: "throwing", version: "1.0.0" }),
       thrown = new MemoryToolUsageStore();
     recordTools(server, toolUsage(thrown, { now: () => today }));
@@ -199,6 +202,37 @@ describe("BUI-2377 R2: GET /api/usage returns the last 30 days of counts to the 
     const unset = createUsageHandler({ env: () => ({}), store: () => store, now: () => today });
     expect((await unset(usageRequest("Bearer "))).status).toBe(401);
     expect((await unset(usageRequest(`Bearer ${ownerUsageKey}`))).status).toBe(401);
+  });
+
+  it("BUI-2760 R1: a run_tool call that names an unknown or excluded tool counts under run_tool as an error", async () => {
+    const store = new MemoryToolUsageStore(),
+      { client, storyId } = await hosted(store);
+    expect((await call(client, "run_tool", { tool: "no_such_tool" })).isError).toBe(true);
+    expect((await call(client, "run_tool", { tool: "delete_story", arguments: { storyId } })).isError).toBe(true);
+    expect((await call(client, "run_tool", { tool: "run_tool" })).isError).toBe(true);
+    expect(store.rows).toEqual([{ day: "2026-12-12", tool: "run_tool", outcome: "error", count: 3 }]);
+  });
+
+  it("BUI-2760 R2: a store whose query fails answers 503 store_unavailable, no-store, logs once, and never names the host", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined),
+      host = "ep-secret-host-123.neon.example",
+      failing = createUsageHandler({
+        env: () => ({ USAGE_TOKEN: ownerUsageKey }),
+        store: () => ({
+          since: async () => {
+            throw new Error(`connect ETIMEDOUT ${host}:5432`);
+          },
+        }),
+        now: () => today,
+      }),
+      response = await failing(usageRequest(`Bearer ${ownerUsageKey}`)),
+      body = await response.text();
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(JSON.parse(body)).toEqual({ error: "store_unavailable" });
+    expect(body).not.toContain(host);
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(String(logged.mock.calls[0]?.[0])).toContain(host);
   });
 
   it("BUI-2377 R2: the route answers 401 without the token and 503 naming DATABASE_URL when only the store is missing", async () => {
