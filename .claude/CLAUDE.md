@@ -55,6 +55,11 @@ branch).
    and pushes the version tag from the merged `main` commit, which triggers
    `release.yml` to publish to npm (no local token or OTP needed).
 
+## Before the first gate
+
+Read `REVIEW.md` and check your own diff against its "What Important means here" and "Always check" lists before you run `keel gate`.
+`tests/qa/review-checklist.test.ts` enforces the checks a test can make (a page under `app/` needs a decision about the static export).
+
 ## Known limits
 
 - `app/globals.css` (a hand-layered stylesheet) fails stylelint's `no-duplicate-selectors` and `no-descending-specificity`, and the

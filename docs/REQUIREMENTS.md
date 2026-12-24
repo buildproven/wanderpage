@@ -659,3 +659,11 @@ The Keel configuration shall run the repository's own lint, typecheck, build, an
 only a high-severity production dependency audit that passes, keep the cross-model review on, and report to the Wanderpage Linear project.
 
 - **Needs:** SN-11
+
+### REQ-KEELCFG-3 Check a change against the review rules before the first gate
+
+The repository instructions shall tell a builder to check its own diff against `REVIEW.md` before the first gate, and the repository shall
+fail its tests when a page under `app/` is neither left out of the static export, replaced by a counterpart in `assets/`, nor listed as
+exported unchanged, so a review finding the repository can check by itself never first appears in the gate.
+
+- **Needs:** SN-11
