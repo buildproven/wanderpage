@@ -208,7 +208,7 @@ that hold advised packages at their patched floors, and the CI trusted-publishin
 `pnpm check` (types, lint, trace, unit, integration, build, privacy scan, browser tests), the V-model traceability checker, and the Keel
 configuration (`keel.json`) that gates automated work with the same commands.
 
-- **Satisfies:** REQ-QA-01, REQ-REL-01, REQ-KEELCFG-1, REQ-KEELCFG-2
+- **Satisfies:** REQ-QA-01, REQ-REL-01, REQ-KEELCFG-1, REQ-KEELCFG-2, REQ-KEELCFG-3
 
 ## Data and ownership
 
