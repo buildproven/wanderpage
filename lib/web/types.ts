@@ -116,6 +116,11 @@ export type StoryRepository = {
   createSessionAndStoryAdmitted(session: OwnerSession, story: Story, limits: StoryCreationLimits): Promise<void>;
   findSessionBySecretHash(secretHash: string): Promise<OwnerSession | undefined>;
   renewSession(secretHash: string, now: Date, expiresAt: Date): Promise<OwnerSession | undefined>;
+  /**
+   * Sets the two consent versions of a session that is `kind` owner and not revoked, and resolves whether it did. The session keeps its
+   * id, so its stories stay with it. A public or revoked session is left as it is.
+   */
+  updateOwnerSessionConsent(sessionId: string, termsVersion: string, uploadConsentVersion: string): Promise<boolean>;
   createStory(story: Story): Promise<void>;
   createStoryAdmitted(story: Story, limits: StoryCreationLimits): Promise<void>;
   findStory(id: string): Promise<Story | undefined>;

@@ -166,6 +166,15 @@ export class NeonStoryRepository implements StoryRepository {
     return row ? session(row) : undefined;
   }
 
+  async updateOwnerSessionConsent(sessionId: string, termsVersion: string, uploadConsentVersion: string) {
+    const rows = await this.sql`
+      UPDATE owner_sessions SET terms_version = ${termsVersion}, upload_consent_version = ${uploadConsentVersion}
+      WHERE id = ${sessionId} AND kind = 'owner' AND revoked_at IS NULL
+      RETURNING id
+    `;
+    return rows.length > 0;
+  }
+
   async createStory(story: Story) {
     await this.sql`
       INSERT INTO stories (id, owner_session_id, admission_key, public_slug, status, title, people_mode, location_privacy, manifest, processor_revision, active_run_id, source_expires_at, published_at, created_at, updated_at, deleted_at, version)

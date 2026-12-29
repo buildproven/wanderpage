@@ -23,7 +23,7 @@ export type OwnerBindingStore = {
 };
 
 export type OwnerSessionsOptions = {
-  service: Pick<StoryService, "requireSession">;
+  service: Pick<StoryService, "requireSession" | "acceptCurrentConsent">;
   repository: Pick<StoryRepository, "createSession">;
   bindings: OwnerBindingStore;
   /** Derives the session secret and the subject hash (`mcpSessionKey` of the session pepper in production). */
@@ -42,7 +42,9 @@ export class HostedOwnerSessions {
 
   /**
    * The owner session secret for `subject`. The first call creates an owner session with the current consent versions and binds it;
-   * later calls reuse it while StoryService accepts it, and bind a new one once retention has expired, revoked or purged it.
+   * later calls reuse it while StoryService accepts it, and bind a new one once retention has expired, revoked or purged it. A reused
+   * session made under an older consent version keeps its id and gets the current versions (BUI-2800): the owner accepts the current
+   * disclosure by signing in, and `createStory` refuses a session whose versions differ from it.
    */
   async secretFor(subject: string) {
     if (!subject) throw new StoryServiceError("AUTH_REQUIRED", "The access token names no owner.");
@@ -50,7 +52,7 @@ export class HostedOwnerSessions {
       bound = await this.options.bindings.find(subjectKey);
     if (bound) {
       const secret = this.derive("session", subject, bound);
-      if (await this.live(secret)) return secret;
+      if (await this.reuse(secret)) return secret;
     }
     const sessionId = (this.options.newSessionId ?? randomUUID)(),
       secret = this.derive("session", subject, sessionId),
@@ -70,7 +72,7 @@ export class HostedOwnerSessions {
     if (winner === sessionId) return secret;
     if (winner) {
       const other = this.derive("session", subject, winner);
-      if (await this.live(other)) return other;
+      if (await this.reuse(other)) return other;
     }
     throw new Error("Wanderpage could not bind the owner session for this sign-in. Try the request again.");
   }
@@ -84,10 +86,12 @@ export class HostedOwnerSessions {
     return this.derive("admission", subject);
   }
 
-  private async live(secret: string) {
+  /** Whether StoryService accepts `secret`; brings the session's consent versions to the current ones first. */
+  private async reuse(secret: string) {
     try {
-      await this.options.service.requireSession(secret);
-      return true;
+      const session = await this.options.service.requireSession(secret);
+      // False when retention revoked the session after requireSession read it: bind a new one instead of reusing a dead one.
+      return await this.options.service.acceptCurrentConsent(session);
     } catch (error) {
       if (error instanceof StoryServiceError && error.code === "AUTH_REQUIRED") return false;
       throw error;
