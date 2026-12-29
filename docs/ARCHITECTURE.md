@@ -142,9 +142,9 @@ enforces count and byte ceilings.
 ### ARCH-WEB-STORY Hosted story service
 
 The authoritative application service: create a story with consent, authorize every read by owner session, queue one run, save drafts with
-optimistic concurrency, retry failed runs, publish and unpublish.
+optimistic concurrency, retry failed runs, publish and unpublish, and let the owner's own Claude review the photos and save the curated draft.
 
-- **Satisfies:** REQ-WEB-01, REQ-WEB-02, REQ-WEB-04, REQ-WEB-06, REQ-WEB-09, REQ-MCP-9
+- **Satisfies:** REQ-WEB-01, REQ-WEB-02, REQ-WEB-04, REQ-WEB-06, REQ-WEB-09, REQ-MCP-9, REQ-WEB-13
 
 ### ARCH-WEB-MCP Hosted MCP entry
 

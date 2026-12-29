@@ -295,7 +295,7 @@ pnpm check          # types, lint, traceability, unit + integration + system tes
 ```
 
 `pnpm test:live` (needs `OPENAI_API_KEY`, costs a little) additionally exercises the real OpenAI path. Release steps for maintainers are in
-[`.claude/CLAUDE.md`](.claude/CLAUDE.md); changes are listed in [`CHANGELOG.md`](CHANGELOG.md); report vulnerabilities as described in [`SECURITY.md`](SECURITY.md).
+[`.claude/CLAUDE.md`](.claude/CLAUDE.md) (main's CI must be green first: `pnpm release:*` refuses a `main` HEAD with no successful `quality` run); changes are listed in [`CHANGELOG.md`](CHANGELOG.md); report vulnerabilities as described in [`SECURITY.md`](SECURITY.md).
 
 ## License
 

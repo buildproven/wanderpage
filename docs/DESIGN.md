@@ -392,7 +392,8 @@ returns the raw client-token payload the Blob SDK expects. `dto.ts` removes the 
 The owner cookie is `httpOnly`, `sameSite=lax`, `secure` in production, and lasts 30 days; only its HMAC hash is stored.
 `assertInitialRequest` requires a same-origin `Origin` and JSON content type; `assertMutationRequest` additionally requires a constant-time
 match of the CSRF header to the session token. `admissionKey` HMACs the trusted client address with a dedicated pepper and refuses to run
-without both. `consent.ts` defines the current disclosure version.
+without both. `consent.ts` is the one source of the consent: `currentDisclosureVersion` names the disclosure version and
+`uploadConsentText` is the wording every hosted upload page shows (`DraftControls` and the upload link page import it, so the two never differ).
 
 - **Realizes:** ARCH-WEB-EDGE
 - **Code:** lib/web/session.ts, lib/consent.ts
@@ -414,10 +415,22 @@ one browser-side upload, used by `DraftControls`: it reserves each file, sends i
 `StoryService` creates sessions and stories only with the current consent versions and within per-owner and daily admission limits;
 authorizes every read by owner session (reads fail once deletion starts); queues exactly one run per story after a confirmed upload,
 binding the run to the admitted source set; rejects duplicates and generation when disabled (`assertGenerationOpen`), judged per session
-kind (BUI-2136): `WANDERPAGE_GENERATION_ENABLED=true` admits every session, and while it is off an `owner` session (the hosted MCP owner)
-is still admitted unless `WANDERPAGE_OWNER_GENERATION_ENABLED=false`, and a `public` session (the anonymous web creator) is refused at
-create, upload reserve, upload authorize and queue; the daily and per-story limits bind both kinds; saves title edits
-with a version check that rejects stale edits; retries failed runs while sources remain; and publishes only finalized drafts. Types and the
+kind (BUI-2136): `WANDERPAGE_GENERATION_ENABLED=true` admits every session, and while it is off an `owner` session is still admitted
+unless `WANDERPAGE_OWNER_GENERATION_ENABLED=false`, and a `public` session (the anonymous web creator) is refused at create, upload reserve,
+upload authorize and queue; the daily and per-story limits bind both kinds. An `owner` session is the session of a signed-in hosted MCP
+account, not only of the one owner: with `WANDERPAGE_SIGNUP=open` (BUI-2215) every signed-in GitHub account gets one, so
+`WANDERPAGE_SIGNUP` and `WANDERPAGE_OWNER_GENERATION_ENABLED` govern those accounts and `WANDERPAGE_GENERATION_ENABLED` governs only the
+anonymous creator, so opening signup never reopens anonymous creation; saves title edits
+with a version check that rejects stale edits; retries failed runs while sources remain; and publishes only finalized drafts. The
+owner's own Claude curates the page (BUI-2205), with no AI call on the server: `listCurationPhotos` (the `get_photos` tool) returns a
+cursor page of small WebP previews of the story's uploads, at most 10 photos and `curationPageBudget` bytes a page, each with its photo ID,
+capture date and a place no finer than city level (none in a story that hides location, and never exact GPS), and `saveCuration` (the
+`save_curation` tool) stores the photos, captions, title and text Claude chose as the private draft. It refuses a call without
+`namesNoPerson: true`, an unknown or repeated photo ID, and, in a story that excludes people, a photo not marked `containsPeople: false`,
+before it stores anything; it only resizes the chosen photos, builds the manifest and applies the same privacy validation as any hosted
+draft. Its run carries the processor revision `claude-v1` (`curationRevision`), which `queueRun` leaves out of the session, client and
+global generation limits, so a curation never spends them. Both read and save only a story that is uploading or failed, before its
+sources expire; a curation build that made no progress for `curationLeaseMs` (5 minutes) is failed and may be saved again. Types and the
 `StoryRepository` interface live in `types.ts`; `confirmedPhotoCount` counts a read story's confirmed uploads; `runtime.ts` builds the singleton service; the four story routes are thin adapters.
 
 - **Realizes:** ARCH-WEB-STORY
@@ -494,7 +507,7 @@ private cache headers. `loadHostedPublishedStory` validates the slug and fails c
 
 The Claude plugin is the only creator (BUI-2148): the browser creator and its `/create` page are removed, and `next.config.ts` (with
 `proxy.ts` as a second guard) redirects `/create` (308) to `/`. `DraftControls` shows draft status, retry, title edit, publish, and revoke, and, while the story is uploading, the
-upload consent text and a photo picker (JPEG, PNG, WebP, multiple) that uploads through `uploadPhotos` and shows the count stored from the
+upload consent text (`uploadConsentText` from `lib/consent.ts`, the same wording the upload link page shows) and a photo picker (JPEG, PNG, WebP, multiple) that uploads through `uploadPhotos` and shows the count stored from the
 page; `/stories/<id>` is the private draft desk, which an upload link opens.
 
 - **Realizes:** ARCH-WEB-UI
@@ -502,35 +515,49 @@ page; `/stories/<id>` is the private draft desk, which an upload link opens.
 
 ### DES-WEB-PRIVACY Hosted privacy policy
 
-`/privacy` is a static page that `.claude-plugin/plugin.json` links as `privacyPolicyUrl`. It states the retention periods of the consent
-text in `lib/consent.ts` (source uploads expire after 24 hours and are deleted within 48 hours, an idle unpublished draft after 30 days, a
-published story until unpublished or deleted), the one-owner GitHub sign-in, each cookie by the name and lifetime that `session.ts` and
+`/privacy` is a page that `.claude-plugin/plugin.json` links as `privacyPolicyUrl`. It states the retention periods of the consent
+text `uploadConsentText` in `lib/consent.ts` (source uploads expire after 24 hours and are deleted within 48 hours, an idle unpublished draft after 30 days, a
+published story until unpublished or deleted), who can sign in with GitHub, each cookie by the name and lifetime that `session.ts` and
 `upload-link.ts` export (the page repeats them, because shipped app code does not import `lib/web`, and its test fails if they differ) plus
 the `wanderpage_oauth_nonce` sign-in cookie of `@buildproven/mcp-oauth`, that contact sheets go to OpenAI only when
-`WANDERPAGE_GENERATION_ENABLED=true`, the people and GPS promises, and the two ways to delete a story. The static export removes
+`WANDERPAGE_GENERATION_ENABLED=true`, the people and GPS promises, and the two ways to delete a story. Who can sign in follows `WANDERPAGE_SIGNUP` (BUI-2215), read with
+`signupMode` and the prefix `WANDERPAGE` on each request (the page imports no `lib/web` code, so it does not bundle the MCP server): by
+default only the one owner can sign in and any other GitHub account is refused; with `open`, any GitHub account can sign in, each sees only
+its own stories, and the page adds what is kept per account (the page says a keyed hash of the GitHub login; the hashed value is the token subject, `github:<id>` in open mode; and a private session that ends 30
+days after last use) and the per-account limit of 3 stories and 3 generation runs in any 24 hours. The static export removes
 `app/privacy`, because a user's own trip site has no server, sign-in or cookies.
 
 - **Realizes:** ARCH-WEB-UI
 - **Code:** app/privacy/page.tsx
 
-### DES-WEB-MCP Hosted MCP endpoint and owner sign-in
+### DES-WEB-MCP Hosted MCP endpoint and sign-in
 
 `/api/mcp` serves the hosted story tools over Streamable HTTP for Claude on the web, desktop and mobile; the logic lives in the private
 folder `app/api/mcp/_hosted` (app code imports only from `app`, `components`, `lib` and `workflows`, the folders every build copies) and
 the stdio entry (`mcp/server.ts`) is unchanged. Every request first passes `authorizeMcpRequest` from
 `@buildproven/mcp-oauth` (prefix `WANDERPAGE`): no or an invalid token is a 401 whose `WWW-Authenticate` names
-`resource_metadata="<origin>/.well-known/oauth-protected-resource"`, another subject a 403, and a missing setting a 503 that names it.
+`resource_metadata="<origin>/.well-known/oauth-protected-resource"`, and a missing setting a 503 that names it. Who else is admitted
+follows `WANDERPAGE_SIGNUP` (BUI-2215, `signupMode` of the package, read on every request): unset or `owner`, only the subject in
+`WANDERPAGE_OWNER_SUBJECT` is served and another subject is a 403 before any owner session is bound; `open`, every valid token that names a
+subject is served, without `WANDERPAGE_OWNER_SUBJECT`, and a token that names none is a 401; any other value is a 503 that names it. The
+token subject differs by mode (`@buildproven/mcp-oauth` 0.3.0): in owner mode it is the owner's login as `OWNER_GITHUB_LOGIN` sets it, and
+in open mode it is `github:<id>`, the immutable GitHub user id. `servedSubject` (`http.ts`) maps an open-mode subject that equals
+`WANDERPAGE_OWNER_SUBJECT`, ignoring case, back to that setting; because the setting holds the owner's login and an open-mode subject never
+does, the owner's open-mode subject gets a new owner session and does not see the stories bound in owner mode.
 `/.well-known/oauth-protected-resource` publishes the MCP URL and the issuer; `/.well-known/oauth-authorization-server` and `/oauth/*`
-(authorize, GitHub callback, token, register, jwks) are the package's `createOAuthServer` with `PostgresGrantStore`. On the owner's first
-tool call, `HostedOwnerSessions` creates an owner session (kind `owner`) with the current consent versions and binds it in `mcp_owner_bindings`
+(authorize, GitHub callback, token, register, jwks) are the package's `createOAuthServer` with `PostgresGrantStore`. On a subject's first
+tool call, `HostedOwnerSessions` creates that subject's own owner session (kind `owner`) with the current consent versions and binds it in `mcp_owner_bindings`
 (a keyed hash of the subject and the session id, insert-if-absent or compare-and-set, so concurrent first calls share one session). The
 session secret is an HMAC of the owner-session key (`mcpSessionKey`: an HMAC of `WANDERPAGE_SESSION_PEPPER` under its own label, so no
 extra secret), the subject and the session id: never stored or sent.
 Later calls reuse the session while StoryService accepts it and bind a new one after retention expires, revokes or purges it.
 `list_stories` and `get_story` read through `StoryService.listOwnedStories` and `getOwnedStory` and return only id, title, status, photo
-count, publish state, public path, dates and version; a server built for another subject refuses every tool. The write tools (BUI-2100)
-add no business rule: `create_story` calls `StoryService.createStory` with the current consent versions, `start_generation` calls
-`queueGeneration` (one run; a disabled policy is refused by name), `set_title` calls `updateStory` with the story's own privacy choices
+count, publish state, public path, dates and version; in owner mode a server built for another subject refuses every tool (the `caller`
+check repeats the 403 of the token check), and in open mode it serves each subject's own session only. The write tools (BUI-2100)
+add no business rule: `create_story` calls `StoryService.createStory` with the current consent versions and, when the per-account story
+limit is reached, refuses with a message that names the limit (3 stories in any 24 hours) and when the next story can be created,
+`start_generation` queues no run (BUI-2206): it reads the story and reports the draft `save_curation` built, and refuses by tool and story
+name a story with no saved curation (no manifest, or not `draft` or `published`), `set_title` calls `updateStory` with the story's own privacy choices
 and answers a stale version with the current one, `publish` and `unpublish` change one story and return its public URL (the request
 origin plus `/s/<slug>`) or the private state, and `delete_story` runs `prepareDelete` and then the web route's `cleanupStoryObjects`.
 Their admission key, which StoryService counts limits by, is a keyed hash of the subject, since every MCP call arrives from Claude's
@@ -544,7 +571,23 @@ link preview cannot spend it. Continue posts the same URL: a same-origin form PO
 owner cookie with the sealed secret (`httpOnly`, `secure` in production, `sameSite=lax`, 1 hour) and the `wanderpage_owner_ttl=link`
 marker (same lifetime), and answers 303 to `/stories/<storyId>`, where the existing upload routes take the photos. A forged, tampered,
 expired or used token, or a story or session that is gone, answers 410 with a short page and no cookie; a cross-origin or non-form
-POST answers 403. The static export removes `app/oauth`, `app/api`, `app/upload`, `app/download` and `app/.well-known` and never copies `mcp/`.
+POST answers 403. The in-chat photo picker (BUI-2204) is an MCP App: `upload_photos` names the resource `ui://wanderpage/upload-photos.html`
+(`text/html;profile=mcp-app`, `uploadPickerUri` in `upload-page.ts`, whose `_meta.ui` lets it connect only to this deployment and the Blob
+API) in its `_meta` and returns the picker with the link in its result, and the link stays in the result as the browser fallback. The
+picker's `POST /upload/<token>` is a `text/plain` JSON body (a CORS simple request, so the sandboxed app needs no preflight; the page's
+forms are form-encoded, so the two never meet) with one photo's file name, content type and size. It reserves that photo through
+`UploadService.reserve` under the link's owner session, with every limit of the upload routes, and answers a signed Vercel Blob PUT for
+exactly that reservation; it does not use the link, so the browser link still works. The photo bytes go straight to private Blob, because
+a function request body is capped at 4.5 MB and a photo can be 25 MiB. A bad link answers 410 and a body that is not valid JSON or not a
+JPEG, PNG or WebP of at most 25 MiB answers 400. The static export removes `app/oauth`, `app/api`, `app/upload`, `app/download` and `app/.well-known` and never copies `mcp/`.
+
+`get_photos` and `save_curation` (BUI-2205) let the owner's own Claude curate the page; they call `StoryService.listCurationPhotos` and
+`saveCuration` (see DES-WEB-STORY) and add no business rule. `get_photos` takes a story ID and an optional cursor and answers one page of
+WebP previews as image blocks, each after a line naming its `photoId`, with `peopleMode`, `locationPrivacy`, `total` and `nextCursor` in
+the structured result; the owner's Claude calls it until `nextCursor` is null, looks at every photo, and calls `save_curation` with the
+chosen photo IDs in page order, a caption for each, the title, intro text, an optional closing line, and `namesNoPerson: true`. It saves
+the private draft with the processor revision `claude-v1`, which counts toward no generation limit, so `start_generation` then only
+confirms it and `download_page` or `publish` follow.
 
 `download_page` (BUI-2146) gives the owner the page's files, which a chat cannot receive from a connector. It refuses, by tool and story
 name, another owner's story and a story that is not `draft` or `published` (no link), and otherwise records one `download_links` row
@@ -566,6 +609,16 @@ the first production download of a large story confirms.
 tool so every tool's name, description, zod schema and handler go into a registry; with no arguments `run_tool` lists them (not
 `delete_story`), and with a name it validates the arguments against the registered schema and calls the registered handler, so the call
 path and refusals are the tool's own. Its schema never changes, so tools added in later releases reach chats opened before them.
+
+Request budget (BUI-2338, `app/api/mcp/_hosted/http.ts`): every `/api/mcp` request ends within `MCP_REQUEST_BUDGET_MS` (9 s), response
+body included, so a stalled dependency gives an error that names what did not answer, not Vercel's 300 s function timeout. The token
+check waits at most `JWKS_BUDGET_MS` (4 s) for the issuer's signing keys and answers 504 `server_error` naming
+`WANDERPAGE_OAUTH_JWKS_URL`; one Neon query waits at most `NEON_QUERY_TIMEOUT_MS` (5 s, `lib/web/neon-repository.ts`) and fails with an
+error that names Neon, never the SQL or its values. Each request writes one `mcp_request` JSON line to `console.info` with its HTTP
+method, JSON-RPC method, tool name, status, duration and outcome (`answered`, `jwks_timeout`, `budget_exceeded` or `client_closed`), and
+never a token, argument or result. The hosted server advertises `tools.listChanged` and `resources.listChanged` as `false`: serverless
+instances share no event bus and the lists are fixed, and the SDK's default `resources.listChanged` let a `subscriptions/listen` stream
+stay open with keep-alives until the function timeout.
 
 The server serves the Wanderpage skill over MCP (BUI-2336 pilot), so a skill change ships with the server deploy, as tool changes do.
 Spec: the MCP Skills extension, SEP-2640 (Final; <https://modelcontextprotocol.io/extensions/skills>, full text in
@@ -611,10 +664,17 @@ creates its story through `/api/stories`, and uploads on the `/stories/<id>` pag
 
 ### DES-REL-RELEASE Release scripts
 
-`release-git.ts` asserts a clean, up-to-date `main`. `release-open-pr.ts` bumps the version in `package.json`, `manifest.json` and
-`.claude-plugin/plugin.json` on a `chore/release-vX.Y.Z` branch and opens a pull request; it checks each manifest's top-level version first. `release-tag.ts` tags the merged `main` commit and pushes the tag, which triggers the trusted-publishing workflow.
-`release-changelog.ts` holds the CHANGELOG check the release runs before it bumps: the first `## ` entry must start with a version that is not
-older than the next version, the same rule as the CHANGELOG test. `release-preflight.ts` checks prerequisites. No script holds an npm token.
+`release-git.ts` asserts a clean, up-to-date `main`. `release-preflight.ts` (run first by `pnpm release:patch`, `:minor` and `:major`) asserts
+that, then requires a successful run of the `quality` workflow (`quality.yml`) on main's HEAD, read with `gh run list --commit`, so main's CI
+must be green before a release (BUI-2093, REQ-REL-02); a failed, pending or missing run, or an unreadable `gh` answer, stops the release with
+a message that names the run. It then runs `pnpm install --frozen-lockfile`, so `node_modules` match `pnpm-lock.yaml` before anything is
+bumped (BUI-2137); that install never rewrites the lockfile, and a failure stops the release. `release-open-pr.ts` first reads each
+manifest's top-level version (`manifest.json` and `.claude-plugin/plugin.json`) and checks `CHANGELOG.md` for the next version through
+`release-changelog.ts` (BUI-2137), so a malformed file or a missing entry stops the release with the tree untouched. It then bumps the
+version in `package.json`, `manifest.json` and `.claude-plugin/plugin.json` on a `chore/release-vX.Y.Z` branch and opens a pull request.
+`release-tag.ts` tags the merged `main` commit and pushes the tag, which triggers the trusted-publishing workflow.
+`release-changelog.ts` holds the CHANGELOG check: the next version must have a `## <version>` entry, and the first `## ` entry must start
+with a version that is not older than the next version, the same rule as the CHANGELOG test. No script holds an npm token.
 
 - **Realizes:** ARCH-RELEASE
 - **Code:** scripts/release-changelog.ts, scripts/release-git.ts, scripts/release-open-pr.ts, scripts/release-preflight.ts, scripts/release-tag.ts
