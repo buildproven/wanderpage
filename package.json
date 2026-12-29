@@ -142,6 +142,7 @@
     "@anthropic-ai/mcpb": "^2.1.2",
     "@commitlint/cli": "^21.2.3",
     "@commitlint/config-conventional": "^21.2.3",
+    "@electric-sql/pglite": "0.6.4",
     "@eslint/eslintrc": "^3.3.7",
     "@lhci/cli": "^0.16.1",
     "@modelcontextprotocol/client": "^2.4.0",
