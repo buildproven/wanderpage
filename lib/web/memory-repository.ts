@@ -45,6 +45,14 @@ export class MemoryStoryRepository implements StoryRepository {
     return clone(session);
   }
 
+  async updateOwnerSessionConsent(sessionId: string, termsVersion: string, uploadConsentVersion: string) {
+    const session = this.sessions.get(sessionId);
+    if (!session || session.kind !== "owner" || session.revokedAt) return false;
+    session.termsVersion = termsVersion;
+    session.uploadConsentVersion = uploadConsentVersion;
+    return true;
+  }
+
   async createStory(story: Story) {
     this.stories.set(story.id, clone(story));
   }

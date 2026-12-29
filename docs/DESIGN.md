@@ -526,7 +526,9 @@ tool call, `HostedOwnerSessions` creates an owner session (kind `owner`) with th
 (a keyed hash of the subject and the session id, insert-if-absent or compare-and-set, so concurrent first calls share one session). The
 session secret is an HMAC of the owner-session key (`mcpSessionKey`: an HMAC of `WANDERPAGE_SESSION_PEPPER` under its own label, so no
 extra secret), the subject and the session id: never stored or sent.
-Later calls reuse the session while StoryService accepts it and bind a new one after retention expires, revokes or purges it.
+Later calls reuse the session while StoryService accepts it and bind a new one after retention expires, revokes or purges it. A reused
+session made under an older consent version keeps its id and gets the current versions (`StoryService.acceptCurrentConsent`, only for an
+owner session that is not revoked), so `create_story` does not fail after the disclosure changes (BUI-2800).
 `list_stories` and `get_story` read through `StoryService.listOwnedStories` and `getOwnedStory` and return only id, title, status, photo
 count, publish state, public path, dates and version; a server built for another subject refuses every tool. The write tools (BUI-2100)
 add no business rule: `create_story` calls `StoryService.createStory` with the current consent versions, `start_generation` calls

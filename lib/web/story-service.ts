@@ -161,6 +161,15 @@ export class StoryService {
     return renewed;
   }
 
+  /**
+   * Brings an owner session made under an older disclosure to the current consent versions, keeping its id (BUI-2800). Resolves whether
+   * the session may still be used: false when it is not an owner session or retention revoked it, so the caller binds a new one.
+   */
+  async acceptCurrentConsent(session: Pick<OwnerSession, "id" | "termsVersion" | "uploadConsentVersion">) {
+    if (session.termsVersion === currentDisclosureVersion && session.uploadConsentVersion === currentDisclosureVersion) return true;
+    return this.repository.updateOwnerSessionConsent(session.id, currentDisclosureVersion, currentDisclosureVersion);
+  }
+
   async createStory(rawSecret: string, input: CreateStoryInput, admissionKey = "test-client") {
     const session = await this.requireSession(rawSecret),
       parsed = createSchema.safeParse(input);
