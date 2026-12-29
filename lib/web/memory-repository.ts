@@ -151,6 +151,7 @@ export class MemoryStoryRepository implements StoryRepository {
       currentRun = this.runs.get(run.id);
     if (!currentStory || !currentRun || currentStory.version !== story.version || currentStory.activeRunId !== run.id)
       throw new Error("RUN_STATE_CONFLICT");
+    if (run.sourceUploadIds.some(id => this.uploads.get(id)?.status !== "confirmed")) throw new Error("RUN_STATE_CONFLICT");
     this.stories.set(
       story.id,
       clone({ ...story, status: "draft", manifest, activeRunId: undefined, updatedAt: now, version: story.version + 1 })
@@ -342,12 +343,13 @@ export class MemoryStoryRepository implements StoryRepository {
     const stale = [...this.runs.values()]
       .filter(value => (value.status === "queued" || value.status === "processing") && value.updatedAt <= staleBefore)
       .slice(0, limit);
-    for (const run of stale) {
+    return stale.map(run => {
       const failed = {
         ...run,
         status: "failed" as const,
         stage: "expired",
         errorCode: "PROCESSING_EXPIRED",
+        errorMessage: "Story processing expired before completion.",
         finishedAt: now,
         updatedAt: now,
       };
@@ -355,8 +357,8 @@ export class MemoryStoryRepository implements StoryRepository {
       const story = this.stories.get(run.storyId);
       if (story?.activeRunId === run.id)
         this.stories.set(story.id, { ...story, status: "failed", activeRunId: undefined, updatedAt: now, version: story.version + 1 });
-    }
-    return stale.map(value => clone({ ...value, status: "failed" as const, stage: "expired", finishedAt: now, updatedAt: now }));
+      return clone(failed);
+    });
   }
 
   async listRunsForDerivativeCleanup(limit: number) {

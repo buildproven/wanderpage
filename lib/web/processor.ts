@@ -24,7 +24,10 @@ export async function processStory(story: Story, uploads: StoryUpload[]) {
     await mkdir(join(root, "data", "trips"), { recursive: true });
     await mkdir(input, { recursive: true });
     const limit = pLimit(2);
-    await Promise.all(confirmed.map(upload => limit(() => downloadUpload(upload, input))));
+    // Wait for every download to stop, even after one fails: removing the folder while another still writes into it can leave originals behind.
+    const downloads = await Promise.allSettled(confirmed.map(upload => limit(() => downloadUpload(upload, input)))),
+      broken = downloads.find(download => download.status === "rejected");
+    if (broken) throw broken.reason;
     const result = await runTrip(
       {
         input,

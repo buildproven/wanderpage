@@ -412,11 +412,11 @@ export class NeonStoryRepository implements StoryRepository {
       VALUES (${keyId}, ${now}, 1)
       ON CONFLICT (key_id) DO UPDATE SET
         window_started_at = CASE
-          WHEN operator_rate_limits.window_started_at <= ${now} - (${windowSeconds} * interval '1 second') THEN ${now}
+          WHEN operator_rate_limits.window_started_at <= ${now}::timestamptz - (${windowSeconds} * interval '1 second') THEN ${now}
           ELSE operator_rate_limits.window_started_at
         END,
         attempts = CASE
-          WHEN operator_rate_limits.window_started_at <= ${now} - (${windowSeconds} * interval '1 second') THEN 1
+          WHEN operator_rate_limits.window_started_at <= ${now}::timestamptz - (${windowSeconds} * interval '1 second') THEN 1
           ELSE operator_rate_limits.attempts + 1
         END
       RETURNING attempts, window_started_at
