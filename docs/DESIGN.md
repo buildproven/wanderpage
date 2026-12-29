@@ -594,7 +594,7 @@ confirms it and `download_page` or `publish` follow.
 `download_page` (BUI-2146) gives the owner the page's files, which a chat cannot receive from a connector. It refuses, by tool and story
 name, another owner's story and a story that is not `draft` or `published` (no link), and otherwise records one `download_links` row
 (migration 0010: id, story id, expiry, used time; no secret) and returns `downloadUrl` (`<origin>/download/<token>`), `expiresAt`
-(15 minutes) and `storyId`. `download-link.ts` is the mechanism of `upload-link.ts` with its own key label (`downloadLinkKey`, an HMAC
+(15 minutes) and `storyId`. `download-link.ts` is the mechanism of `upload-link.ts` (both keep it in `sealed-link.ts`) with its own key label (`downloadLinkKey`, an HMAC
 of the session pepper under `download-link`) and its own seal context, so an upload token never opens as a download token.
 `GET /download/<token>` shows the story title and a Download button and never uses the link. Download posts the same URL (same-origin
 form only, else 403): the server builds the archive first, so an image that cannot be read answers 503 and leaves the link unused,
@@ -650,7 +650,7 @@ missing `DATABASE_URL` after the token check is a 503 naming it. A failed counts
 `no-store`; the error message goes to `console.error` once and never into the answer, so a database URL cannot leak.
 
 - **Realizes:** ARCH-WEB-MCP
-- **Code:** app/api/mcp/route.ts, app/api/mcp/_hosted/http.ts, app/api/mcp/_hosted/oauth.ts, app/api/mcp/_hosted/owner-sessions.ts, app/api/mcp/_hosted/runtime.ts, app/api/mcp/_hosted/server.ts, app/api/mcp/_hosted/skill.ts, app/api/mcp/_hosted/tool-door.ts, app/api/mcp/_hosted/usage.ts, app/api/usage/route.ts, lib/web/upload-link.ts, app/api/mcp/_hosted/upload-page.ts, app/upload/[token]/route.ts, app/api/mcp/_hosted/link-page.ts, lib/web/download-link.ts, lib/web/page-archive.ts, app/api/mcp/_hosted/download-page.ts, app/download/[token]/route.ts, app/oauth/authorize/route.ts, app/oauth/github/callback/route.ts, app/oauth/jwks/route.ts, app/oauth/register/route.ts, app/oauth/token/route.ts
+- **Code:** app/api/mcp/route.ts, app/api/mcp/_hosted/http.ts, app/api/mcp/_hosted/oauth.ts, app/api/mcp/_hosted/owner-sessions.ts, app/api/mcp/_hosted/runtime.ts, app/api/mcp/_hosted/server.ts, app/api/mcp/_hosted/skill.ts, app/api/mcp/_hosted/tool-door.ts, app/api/mcp/_hosted/usage.ts, app/api/usage/route.ts, lib/web/sealed-link.ts, lib/web/upload-link.ts, app/api/mcp/_hosted/upload-page.ts, app/upload/[token]/route.ts, app/api/mcp/_hosted/link-page.ts, lib/web/download-link.ts, lib/web/page-archive.ts, app/api/mcp/_hosted/download-page.ts, app/download/[token]/route.ts, app/oauth/authorize/route.ts, app/oauth/github/callback/route.ts, app/oauth/jwks/route.ts, app/oauth/register/route.ts, app/oauth/token/route.ts
 
 ### DES-WEB-PREVIEW Preview acceptance policy
 
