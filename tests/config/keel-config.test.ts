@@ -64,3 +64,11 @@ describe("Keel gates work with the repository's own checks", () => {
     expect(keel.linearProject).toBe("Wanderpage");
   });
 });
+
+// @verifies REQ-KEELCFG-1
+describe("Keel rebuilds the generated traceability matrix when branches conflict in it", () => {
+  it("names the script that writes it", () => {
+    expect(keel.generated).toEqual({ "docs/TRACEABILITY.md": "pnpm trace:write" });
+    expect(packageJson.scripts).toHaveProperty(["trace:write"], expect.stringContaining("--write"));
+  });
+});

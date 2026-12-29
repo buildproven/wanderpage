@@ -24,7 +24,7 @@ describe("Keel test-files command", () => {
 
   it("keeps every other key and value unchanged (REQ-KEELCFG-2)", () => {
     expect(Object.keys(keel).sort()).toEqual(
-      ["acceptance", "checks", "install", "linearProject", "review", "smoke", "testCommand", "testFilesCommand"].sort()
+      ["acceptance", "checks", "generated", "install", "linearProject", "review", "smoke", "testCommand", "testFilesCommand"].sort()
     );
     expect(keel.checks).toEqual({ lint: "pnpm lint", typecheck: "pnpm typecheck", build: "pnpm build", test: "pnpm test" });
     expect(keel.testCommand).toBe("pnpm test");
