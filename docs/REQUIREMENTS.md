@@ -608,6 +608,17 @@ names one, without needing `WANDERPAGE_OWNER_SUBJECT`, and answer a valid token 
 
 - **Needs:** SN-09, SN-10, SN-05
 
+### REQ-WEB-13 Let the owner's own Claude curate a hosted draft
+
+When `get_photos` is called for a story that is uploading or failed, the hosted server shall return one page of small WebP previews of its
+uploads, each with its photo ID, capture date and a place no finer than city level (none when the story hides location, never exact GPS),
+and the cursor of the next page. When `save_curation` is called with the chosen photo IDs, captions, title and intro text, it shall store
+them as the story's private draft without any AI call, and shall refuse, before it stores anything, a call without `namesNoPerson: true`,
+an unknown or repeated photo ID, and, in a story that excludes people, a photo not marked as showing no person. The curation shall not
+count toward any generation limit, and `start_generation` shall refuse a story with no saved curation.
+
+- **Needs:** SN-10, SN-03, SN-04
+
 ### REQ-REL-01 Pin dependency ranges and avoid known vulnerabilities
 
 The package shall declare no `latest` dependency range, shall ship only an allowlist of files, and shall pass a high-severity production
