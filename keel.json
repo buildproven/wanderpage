@@ -13,5 +13,8 @@
   },
   "review": true,
   "smoke": "curl -fsS -o /dev/null --max-time 30 \"$KEEL_DEPLOY_URL\"",
-  "install": "pnpm install --frozen-lockfile"
+  "install": "pnpm install --frozen-lockfile",
+  "generated": {
+    "docs/TRACEABILITY.md": "pnpm trace:write"
+  }
 }
