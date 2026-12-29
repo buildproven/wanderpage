@@ -492,6 +492,12 @@ jobs:
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
 
+      # REQ-PLUGIN-1 runs `claude plugin validate .`; without the CLI those tests skip (BUI-2833).
+      - name: Install Claude Code CLI
+        run: |
+          npm install -g @anthropic-ai/claude-code@2.1.358
+          claude --version
+
       - name: Run affected tests
         if: hashFiles('.buildproven/test-impact.json') != '' && (github.event_name == 'pull_request' || github.event_name == 'push')
         env:
