@@ -311,7 +311,8 @@ show the product page only while nothing is published.
 When a hosted page is shared, the page shall give Open Graph and X (Twitter) tags with a title, description, canonical URL and a large
 image; the product pages shall use a 1200 × 630 JPEG card, and a published story shall use only its cover photo that the page already shows.
 Every page shall name a favicon (ICO and SVG), a home-screen icon and a web manifest, and every hosted page shall end with the line
-"© 2026 BuildProven. All rights reserved."
+"© 2026 BuildProven. All rights reserved." and links to the terms of use and the privacy policy. The terms shall name the operating company,
+disclaim warranties and limit liability.
 
 - **Needs:** SN-08
 

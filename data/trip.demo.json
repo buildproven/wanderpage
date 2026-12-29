@@ -56,7 +56,7 @@
   "sources": [
     { "id": "src-haystack", "title": "Haystack Rock Awareness Program", "url": "https://www.ci.cannon-beach.or.us/hrap", "provider": "City of Cannon Beach" },
     { "id": "src-capes", "title": "Cape Kiwanda State Natural Area", "url": "https://stateparks.oregon.gov/index.cfm?do=park.profile&parkId=130", "provider": "Oregon State Parks" },
-    { "id": "src-intertidal", "title": "Oregon Rocky Intertidal", "url": "https://oregonmarinereserves.com/rocky-shores/", "provider": "Oregon Marine Reserves" },
+    { "id": "src-intertidal", "title": "Oregon’s Rocky Intertidal Areas", "url": "https://stateparks.oregon.gov/assets/pdf/oregons-rocky-intertidal-areas-2018.pdf", "provider": "Oregon State Parks" },
     { "id": "src-perpetua", "title": "Cape Perpetua Scenic Area", "url": "https://www.fs.usda.gov/recarea/siuslaw/recarea/?recid=42265", "provider": "U.S. Forest Service" }
   ]
 }

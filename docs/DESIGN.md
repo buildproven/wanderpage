@@ -247,9 +247,9 @@ Wanderpage plugin in claude.ai, say "make a trip page from my photos", open the 
 
 `lib/site-meta.ts` holds the hosted origin, the 1200 × 630 JPEG product card (`public/og-image.jpg`) and the icon set. The root layout links
 `favicon.ico` (16/32/48), `favicon.svg`, `apple-touch-icon.png` (180) and `site.webmanifest` (with `icon-512.png`) and sets `theme-color`,
-for every page including the export. Each hosted product page (`/`, `/privacy`, `/demo`) sets a canonical URL and Open Graph plus X tags with
+for every page including the export. Each hosted product page (`/`, `/privacy`, `/terms`, `/demo`) sets a canonical URL and Open Graph plus X tags with
 the product card through `hostedPageMetadata`; a hosted published story (`/s/<slug>`) uses `hostedStoryMetadata`, whose only image is the
-story's cover photo that the page already shows. `SiteFooter` prints "© 2026 BuildProven. All rights reserved." under every hosted page; the
+story's cover photo that the page already shows. `SiteFooter` prints "© 2026 BuildProven. All rights reserved." and links `/terms` and `/privacy` under every hosted page; the
 export swaps in `assets/static-site-footer.tsx`, which renders nothing, because the shareable site is the owner's own content.
 
 - **Realizes:** ARCH-SITE
@@ -529,6 +529,15 @@ days after last use) and the per-account limit of 3 stories and 3 generation run
 
 - **Realizes:** ARCH-WEB-UI
 - **Code:** app/privacy/page.tsx
+
+### DES-WEB-TERMS Hosted terms of use
+
+`/terms` names Vibe Build Lab LLC as the operator, says that photos and words stay the user's and that the user answers for what they
+upload and publish, warns that AI choices and location hiding have limits, disclaims warranties, limits liability and names the governing
+law. `SiteFooter` links it from every hosted page. The static export removes `app/terms` for the same reason as `app/privacy`.
+
+- **Realizes:** ARCH-WEB-UI
+- **Code:** app/terms/page.tsx
 
 ### DES-WEB-MCP Hosted MCP endpoint and sign-in
 
