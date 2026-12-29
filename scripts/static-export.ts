@@ -20,6 +20,7 @@ try {
     "app/upload",
     "app/download",
     "app/privacy",
+    "app/terms",
     "components/DraftControls.tsx",
     "components/DraftControls.test.tsx",
   ])

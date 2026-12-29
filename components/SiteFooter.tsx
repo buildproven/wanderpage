@@ -1,7 +1,10 @@
 // @design DES-SITE-META
+import Link from "next/link";
 import { copyrightLine } from "@/lib/site-meta";
 
-/** The copyright line under every hosted page. The shareable site export swaps in `assets/static-site-footer.tsx`. */
+const footerLink = { color: "inherit", display: "inline-block", padding: "0.4rem 0.5rem" };
+
+/** The copyright line and legal links under every hosted page. The shareable site export swaps in `assets/static-site-footer.tsx`. */
 export default function SiteFooter() {
   return (
     <footer
@@ -14,7 +17,13 @@ export default function SiteFooter() {
         color: "#eee9dc",
       }}
     >
-      {copyrightLine}
+      {copyrightLine}{" "}
+      <Link href="/terms" style={footerLink}>
+        Terms
+      </Link>{" "}
+      <Link href="/privacy" style={footerLink}>
+        Privacy
+      </Link>
     </footer>
   );
 }
