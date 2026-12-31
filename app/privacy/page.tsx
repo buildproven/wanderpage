@@ -54,9 +54,9 @@ export default function PrivacyPage() {
       <ul>
         {open ? (
           <li>
-            For each account: a keyed hash of your GitHub login (not the login itself), kept so that your next sign-in finds your stories,
-            and your private session, which ends {ownerDays} days after you last use it. Each account can create 3 stories and start 3
-            generation runs in any 24 hours.
+            For each account: a keyed hash of your GitHub login&rsquo;s account number (not the login or the number itself), kept with no
+            end date so that your next sign-in finds your stories, and your private session, which ends {ownerDays} days after you last use
+            it. Each account can create 3 stories and start 3 generation runs in any 24 hours.
           </li>
         ) : null}
         <li>
@@ -85,9 +85,12 @@ export default function PrivacyPage() {
 
       <h2>AI processing</h2>
       <p>
-        Derived contact sheets go to OpenAI only when AI generation is on (<code>WANDERPAGE_GENERATION_ENABLED=true</code>) and a draft is
-        generated. OpenAI then also gets a text summary of the trip to write the story text. Original photos never go to OpenAI. When AI
-        generation is off, nothing goes to OpenAI.
+        When you build a page with Claude, Claude sees small previews of your photos and writes the page, and this server sends nothing to
+        OpenAI. The website can also generate a draft itself. For someone who is not signed in, derived contact sheets go to OpenAI only
+        when AI generation is on (<code>WANDERPAGE_GENERATION_ENABLED=true</code>) and a draft is generated. A signed-in account can
+        generate one from its private story page even when that is off, unless the operator turns that off too (
+        <code>WANDERPAGE_OWNER_GENERATION_ENABLED=false</code>). OpenAI then also gets a text summary of the trip to write the story text.
+        Original photos never go to OpenAI. When both are off, nothing goes to OpenAI.
       </p>
 
       <h2>People and places</h2>
