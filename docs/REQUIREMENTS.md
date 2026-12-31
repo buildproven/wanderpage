@@ -629,8 +629,8 @@ dependency audit.
 
 ### REQ-DEPS-4 Lock advised dependencies at or above their patched floors
 
-For each package with a Dependabot advisory that no Dependabot update could reach (fast-uri 4.x, qs 6.x, js-yaml 4.x, vite 8.x, node-forge
-1.x, postcss-selector-parser 7.x, and minimatch 11.x), every version of it that `pnpm-lock.yaml` locks on the advised major line shall be at
+For each package with an advisory that no Dependabot update could reach (fast-uri 4.x, qs 6.x, js-yaml 4.x, vite 8.x, node-forge 1.x,
+postcss-selector-parser 7.x, minimatch 11.x, and ws 8.x), every version of it that `pnpm-lock.yaml` locks on the advised major line shall be at
 or above the first patched release of that line.
 
 - **Needs:** SN-11
@@ -639,7 +639,7 @@ or above the first patched release of that line.
 
 Every override in `pnpm-workspace.yaml` that targets an advised package (by bare name or by a `name@range` selector) shall exclude every
 version below that package's patched floor, including the vulnerable versions the earlier overrides admitted (fast-uri 4.2.1, qs 6.16.0,
-and minimatch 10.2.5).
+js-yaml 4.3.2, and minimatch 10.2.5 and 11.0.24).
 
 - **Needs:** SN-11
 
@@ -647,6 +647,13 @@ and minimatch 10.2.5).
 
 A release shall be cut only from a clean, up-to-date `main` through a pull request and a tag, and published by the CI trusted-publishing
 identity, never from a developer machine.
+
+- **Needs:** SN-11
+
+### REQ-REL-03 Keep one failed download from failing the security check
+
+The quality workflow shall retry the download of the pinned gitleaks binary after a transient failure, an HTTP 5xx included, shall limit the
+time of each try, and shall still check the binary's SHA-256 before it runs it.
 
 - **Needs:** SN-11
 
