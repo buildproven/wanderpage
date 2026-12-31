@@ -1,6 +1,6 @@
 // @design DES-QA-TRACE
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { check, parseDocument, parseTags, render, type Item, type Level, type Model } from "./trace-model";
 
 const documents: Array<[string, Level[]]> = [
@@ -15,6 +15,8 @@ const testPattern = /^(?:tests|components)\/.*(?:\.test\.tsx?|\.spec\.ts)$/;
 const tracked = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { encoding: "utf8" })
   .split("\n")
   .filter(Boolean)
+  // --cached still lists a file deleted but not staged yet.
+  .filter(file => existsSync(file))
   .sort();
 const codeFiles = tracked.filter(file => codePattern.test(file) && !testPattern.test(file) && !file.includes("/.well-known/"));
 const testFiles = tracked.filter(file => testPattern.test(file));
