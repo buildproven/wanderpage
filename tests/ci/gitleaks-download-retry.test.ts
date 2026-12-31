@@ -11,6 +11,7 @@ const calls = text
   .split("\n")
   .filter(line => /^\s*curl\b.*gitleaks\/releases\/download/.test(line));
 
+// @verifies REQ-REL-03
 describe("gitleaks download retry", () => {
   it("has one gitleaks download", () => {
     expect(calls).toHaveLength(1);

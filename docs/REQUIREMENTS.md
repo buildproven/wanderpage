@@ -650,6 +650,13 @@ identity, never from a developer machine.
 
 - **Needs:** SN-11
 
+### REQ-REL-03 Keep one failed download from failing the security check
+
+The quality workflow shall retry the download of the pinned gitleaks binary after a transient failure, an HTTP 5xx included, shall limit the
+time of each try, and shall still check the binary's SHA-256 before it runs it.
+
+- **Needs:** SN-11
+
 ### REQ-QA-01 Keep the V-model traceable
 
 The repository shall fail its quality gate when a need, requirement, architecture component, or design unit lacks an upward link, a
