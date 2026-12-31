@@ -309,7 +309,10 @@ jobs:
           GITLEAKS_VERSION='8.28.0'
           GITLEAKS_SHA256='5fd1b3b0073269484d40078662e921d07427340ab9e6ed526ccd215a565b3298'
           GITLEAKS_DIR="$(mktemp -d)"
+          # A transient 5xx from the release host must not fail the required check: retry, bounded.
           curl --fail --location --proto '=https' --tlsv1.2 \
+            --retry 5 --retry-delay 3 --retry-all-errors \
+            --connect-timeout 15 --max-time 120 \
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
             --output "${GITLEAKS_DIR}/gitleaks.tar.gz"
           tar -xzf "${GITLEAKS_DIR}/gitleaks.tar.gz" -C "${GITLEAKS_DIR}" gitleaks
