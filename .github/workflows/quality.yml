@@ -48,6 +48,7 @@ jobs:
       is-turborepo: ${{ steps.detect-pm.outputs.is-turborepo }}
       turbo-prefix: ${{ steps.detect-pm.outputs.turbo-prefix }}
       quality-only: ${{ steps.change-scope.outputs.quality-only }}
+      full-suite: ${{ steps.test-scope.outputs.full-suite }}
       pr-covered: ${{ steps.pr-coverage.outputs.pr-covered }}
       pr-tests-covered: ${{ steps.pr-coverage.outputs.pr-tests-covered }}
     # pull-requests: read and actions: read let the pr-coverage step list this
@@ -79,6 +80,38 @@ jobs:
             [ -n "$APPLICATION_CHANGES" ] || QUALITY_ONLY=true
           fi
           echo "quality-only=$QUALITY_ONLY" >> "$GITHUB_OUTPUT"
+
+      # The complete suite runs in two jobs that start together: `tests` (unit tests) and
+      # `browser-tests` (build, export, privacy scan, Playwright). Both jobs must agree on
+      # when the complete suite runs, so this step decides once. The cases are the same as
+      # in the "Run affected tests" step of the tests job: no valid comparison base, a base
+      # without the test-impact policy, or a policy that changed together with application
+      # code (BUI-2959).
+      - name: Decide whether the complete suite runs
+        id: test-scope
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          FULL_SUITE=false
+          if [ -f .buildproven/test-impact.json ] && { [ "$EVENT_NAME" = 'pull_request' ] || [ "$EVENT_NAME" = 'push' ]; }; then
+            if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+              FULL_SUITE=true
+            else
+              APPLICATION_CHANGES="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -vE '^(\.github/workflows/quality\.yml|\.buildproven/test-impact\.json)$' || true)"
+              if [ -n "$APPLICATION_CHANGES" ]; then
+                if ! git cat-file -e "$BASE_SHA:.buildproven/test-impact.json" 2>/dev/null; then
+                  FULL_SUITE=true
+                elif ! git show "$BASE_SHA:.buildproven/test-impact.json" | cmp -s - .buildproven/test-impact.json; then
+                  FULL_SUITE=true
+                fi
+              fi
+            fi
+          fi
+          echo "The complete suite runs: $FULL_SUITE"
+          echo "full-suite=$FULL_SUITE" >> "$GITHUB_OUTPUT"
 
       # A push to a branch with an open pull request into main, master or develop
       # also triggers a pull_request run of the same commit. When that run exists,
@@ -449,6 +482,9 @@ jobs:
 
   # Step 3: Tests - run if test files exist (development+)
   # Smart skip: Draft PRs skip tests (saves CI costs during WIP)
+  # When the complete suite runs, `tests` holds the unit tests and `browser-tests`
+  # holds the build, export, privacy scan and Playwright tests. They start together,
+  # so growth in one does not use up the time of the other (BUI-2959).
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -511,7 +547,7 @@ jobs:
           set -euo pipefail
           if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
             echo "No valid comparison base. Running the complete test suite."
-            timeout 300 pnpm run test
+            timeout 300 pnpm run test:unit
             exit 0
           fi
 
@@ -523,7 +559,7 @@ jobs:
               exit 0
             fi
             echo "Base test-impact policy is absent. Running the complete migration audit once."
-            timeout 300 pnpm run test
+            timeout 300 pnpm run test:unit
             exit 0
           fi
 
@@ -539,7 +575,7 @@ jobs:
               exit 0
             fi
             echo "Test-impact policy and application code changed together. Running the complete selector-policy audit."
-            timeout 300 pnpm run test
+            timeout 300 pnpm run test:unit
             exit 0
           fi
           git -C "$KIT_ROOT" init --quiet
@@ -575,6 +611,55 @@ jobs:
         run: |
           echo "⏱️ Build must complete within 5 minutes"
           timeout 300 pnpm run build
+  # The part of `pnpm run test` that follows the unit tests. It must list every command of
+  # that script after `vitest run` (tests/qa/ci-test-jobs.test.ts checks this).
+  browser-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: detect-maturity
+    if: |
+      fromJSON(needs.detect-maturity.outputs.test-count) > 0 &&
+      needs.detect-maturity.outputs.full-suite == 'true' &&
+      needs.detect-maturity.outputs.quality-only != 'true' &&
+      needs.detect-maturity.outputs.pr-tests-covered != 'true' &&
+      (github.event.pull_request.draft != true || github.event_name != 'pull_request')
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.13.1 --activate
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24.18.0
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: |
+          echo "⏱️ Performance Budget: Dependency installation must complete within 2 minutes"
+          timeout 120 ${{ needs.detect-maturity.outputs.install-cmd }} || {
+            echo "::error::Dependency installation exceeded 2-minute performance budget!"
+            exit 1
+          }
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run browser tests
+        run: |
+          set -euo pipefail
+          timeout 300 pnpm exec tsx scripts/trip.ts --demo
+          timeout 300 pnpm exec next build --webpack
+          timeout 300 pnpm exec tsx scripts/static-export.ts
+          timeout 300 pnpm exec tsx scripts/privacy-check.ts
+          timeout 300 pnpm exec playwright test
+
   documentation:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -752,6 +837,7 @@ jobs:
       - security
       - audit-report
       - tests
+      - browser-tests
       - documentation
       - installer-parse
     if: always()
@@ -837,6 +923,7 @@ jobs:
           SECURITY_RESULT: ${{ needs.security.result }}
           AUDIT_REPORT_RESULT: ${{ needs.audit-report.result }}
           TESTS_RESULT: ${{ needs.tests.result }}
+          BROWSER_TESTS_RESULT: ${{ needs.browser-tests.result }}
           DOCUMENTATION_RESULT: ${{ needs.documentation.result }}
           INSTALLER_PARSE_RESULT: ${{ needs.installer-parse.result }}
         run: |
@@ -855,6 +942,7 @@ jobs:
           check security "$SECURITY_RESULT"
           check audit-report "$AUDIT_REPORT_RESULT"
           check tests "$TESTS_RESULT"
+          check browser-tests "$BROWSER_TESTS_RESULT"
           check documentation "$DOCUMENTATION_RESULT"
           check installer-parse "$INSTALLER_PARSE_RESULT"
           if [ -n "$failed" ]; then

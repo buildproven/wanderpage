@@ -201,7 +201,7 @@ An operator-run command that exercises a deployed preview end to end, refusing p
 Release scripts (version PR, tag from merged main), the allowlisted package contents, the dependency overrides in `pnpm-workspace.yaml`
 that hold advised packages at their patched floors, and the CI trusted-publishing workflow.
 
-- **Satisfies:** REQ-REL-01, REQ-REL-02, REQ-REL-03, REQ-DEPS-4, REQ-DEPS-5
+- **Satisfies:** REQ-REL-01, REQ-REL-02, REQ-REL-03, REQ-REL-04, REQ-DEPS-4, REQ-DEPS-5
 
 ### ARCH-QA Quality gate and traceability
 
