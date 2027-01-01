@@ -657,6 +657,14 @@ time of each try, and shall still check the binary's SHA-256 before it runs it.
 
 - **Needs:** SN-11
 
+### REQ-REL-04 Keep the complete suite inside the time limit of CI
+
+When the quality workflow runs the complete suite, it shall run the unit tests in one job and the build, static export, privacy scan and
+browser tests in another job, and the two jobs shall start at the same time. The required `summary` check shall fail when either job fails,
+is cancelled or does not finish. The two jobs together shall run every command of the `test` script in `package.json`.
+
+- **Needs:** SN-11
+
 ### REQ-QA-01 Keep the V-model traceable
 
 The repository shall fail its quality gate when a need, requirement, architecture component, or design unit lacks an upward link, a
