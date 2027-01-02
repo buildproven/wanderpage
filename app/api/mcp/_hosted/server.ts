@@ -10,10 +10,11 @@
 // server's OpenAI use: `start_generation` queues no run, it confirms the draft `save_curation` built and refuses a story without one.
 // BUI-2336 serves the Wanderpage skill (skills/trip-page/SKILL.md) over the MCP Skills extension (`skill.ts`).
 // BUI-2377 counts every finished tool call by day, tool and outcome (`usage.ts`), with no subject, argument or result.
+// BUI-2941: `create_story` records the upload consent, so its description and its result carry the terms (`uploadConsentText`).
 import type { SignupMode } from "@buildproven/mcp-oauth";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { currentDisclosureVersion } from "@/lib/consent";
+import { currentDisclosureVersion, uploadConsentText } from "@/lib/consent";
 import { NeonStoryRepository } from "@/lib/web/neon-repository";
 import { cleanupStoryObjects } from "@/lib/web/object-cleanup";
 import { StoryServiceError, type StoryService } from "@/lib/web/story-service";
@@ -279,7 +280,10 @@ export function createHostedServer({
       title: "Create a hosted story",
       description:
         "Create a private hosted story with a title, a people choice and a location privacy choice, under the current upload terms. " +
-        "Returns the new story's id; then call upload_photos and open its link to add photos before get_photos and save_curation.",
+        "This call records the owner's consent to those terms: before you call it, show the owner this statement word for word, and " +
+        `call it only after they agree: "${uploadConsentText}" ` +
+        "Returns the new story's id and the terms as uploadTerms; then call upload_photos and open its link to add photos before " +
+        "get_photos and save_curation.",
       inputSchema: createInput,
     },
     input =>
@@ -291,7 +295,7 @@ export function createHostedServer({
             { ...input, termsVersion: currentDisclosureVersion, uploadConsentVersion: currentDisclosureVersion },
             admissionKey()
           );
-          return storySummary(story);
+          return { ...storySummary(story), uploadTerms: uploadConsentText };
         } catch (error) {
           if (!isLimit(error, storyLimitMessage)) throw error;
           throw storyLimitRefusal(await stories.listOwnedStories(secret), new Date());
