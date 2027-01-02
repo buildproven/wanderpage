@@ -571,6 +571,8 @@ limit is reached, refuses with a message that names the limit (3 stories in any 
 name a story with no saved curation (no manifest, or not `draft` or `published`), `set_title` calls `updateStory` with the story's own privacy choices
 and answers a stale version with the current one, `publish` and `unpublish` change one story and return its public URL (the request
 origin plus `/s/<slug>`) or the private state, and `delete_story` runs `prepareDelete` and then the web route's `cleanupStoryObjects`.
+`create_story` records the owner's upload consent, so the terms reach the owner there (BUI-2941): its description carries
+`uploadConsentText` and asks for the owner's agreement before the call, and its result returns the same text as `uploadTerms`.
 Their admission key, which StoryService counts limits by, is a keyed hash of the subject, since every MCP call arrives from Claude's
 servers. `list_stories` and `get_story` report an uploading story's `photoCount` as its confirmed uploads. A chat attachment never
 reaches the connector, so `upload_photos` (BUI-2095) refuses, by tool and story name, a story that is not uploading or another owner's
